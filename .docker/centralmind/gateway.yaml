@@ -1,0 +1,276 @@
+api:
+  name: ""
+  description: ""
+  version: ""
+database:
+  type: postgres
+  connection: postgresql://postgres:postgres@db:5432/financial_db?sslmode=disable
+  endpoints:
+    - group: Entries
+      http_method: GET
+      http_path: /entries
+      mcp_method: get_all_entries
+      summary: Retrieve all financial entries for a user.
+      description: Fetches a list of all financial entries (income and expenses) associated with the authenticated user. Supports pagination.
+      query: SELECT id, user_id, amount, type, date, description, category_id, is_fixed, created_at, updated_at FROM "financial"."entries" WHERE "user_id" = :user_id ORDER BY "created_at" DESC LIMIT :limit OFFSET :offset;
+      is_array_result: true
+      params:
+        - name: user_id
+          type: string
+          location: query
+          required: true
+        - name: offset
+          type: integer
+          location: query
+          required: false
+          default: 0
+        - name: limit
+          type: integer
+          location: query
+          required: false
+          default: 20
+    - group: Entries
+      http_method: GET
+      http_path: /entries/{entryId}
+      mcp_method: get_entry_by_id
+      summary: Retrieve a specific financial entry by its ID.
+      description: Fetches a single financial entry by its unique ID for the authenticated user.
+      query: SELECT id, user_id, amount, type, date, description, category_id, is_fixed, created_at, updated_at FROM "financial"."entries" WHERE "id" = :entryId AND "user_id" = :user_id;
+      is_array_result: false
+      params:
+        - name: entryId
+          type: string
+          location: path
+          required: true
+        - name: user_id
+          type: string
+          location: query
+          required: true
+    - group: Entries
+      http_method: GET
+      http_path: /entries/count
+      mcp_method: get_total_entries_count
+      summary: Get the total count of financial entries for a user.
+      description: Returns the total number of financial entries for the authenticated user, useful for pagination.
+      query: SELECT COUNT(*) FROM "financial"."entries" WHERE "user_id" = :user_id;
+      is_array_result: false
+      params:
+        - name: user_id
+          type: string
+          location: query
+          required: true
+    - group: Entries
+      http_method: GET
+      http_path: /entries/income
+      mcp_method: get_income_entries
+      summary: Retrieve all income entries for a user.
+      description: Fetches a list of all income entries for the authenticated user. Supports pagination.
+      query: SELECT id, user_id, amount, date, description, category_id, is_fixed, created_at, updated_at FROM "financial"."entries" WHERE "user_id" = :user_id AND "type" = 'INCOME' ORDER BY "created_at" DESC LIMIT :limit OFFSET :offset;
+      is_array_result: true
+      params:
+        - name: user_id
+          type: string
+          location: query
+          required: true
+        - name: offset
+          type: integer
+          location: query
+          required: false
+          default: 0
+        - name: limit
+          type: integer
+          location: query
+          required: false
+          default: 20
+    - group: Entries
+      http_method: GET
+      http_path: /entries/expenses
+      mcp_method: get_expense_entries
+      summary: Retrieve all expense entries for a user.
+      description: Fetches a list of all expense entries for the authenticated user. Supports pagination.
+      query: SELECT id, user_id, amount, date, description, category_id, is_fixed, created_at, updated_at FROM "financial"."entries" WHERE "user_id" = :user_id AND "type" = 'EXPENSE' ORDER BY "created_at" DESC LIMIT :limit OFFSET :offset;
+      is_array_result: true
+      params:
+        - name: user_id
+          type: string
+          location: query
+          required: true
+        - name: offset
+          type: integer
+          location: query
+          required: false
+          default: 0
+        - name: limit
+          type: integer
+          location: query
+          required: false
+          default: 20
+    - group: Entries
+      http_method: GET
+      http_path: /entries/income/total
+      mcp_method: get_total_income
+      summary: Calculate the total income for a user.
+      description: Returns the sum of all income entries for the authenticated user.
+      query: SELECT SUM(amount) / 100.0 AS total_income FROM "financial"."entries" WHERE "user_id" = :user_id AND "type" = 'INCOME';
+      is_array_result: false
+      params:
+        - name: user_id
+          type: string
+          location: query
+          required: true
+    - group: Entries
+      http_method: GET
+      http_path: /entries/expenses/total
+      mcp_method: get_total_expenses
+      summary: Calculate the total expenses for a user.
+      description: Returns the sum of all expense entries for the authenticated user.
+      query: SELECT SUM(amount) / 100.0 AS total_expenses FROM "financial"."entries" WHERE "user_id" = :user_id AND "type" = 'EXPENSE';
+      is_array_result: false
+      params:
+        - name: user_id
+          type: string
+          location: query
+          required: true
+    - group: Entries
+      http_method: GET
+      http_path: /balance
+      mcp_method: get_balance
+      summary: Calculate the net balance for a user.
+      description: Returns the net balance (total income - total expenses) for the authenticated user.
+      query: SELECT SUM(CASE WHEN "type" = 'INCOME' THEN amount ELSE -amount END) / 100.0 AS balance FROM "financial"."entries" WHERE "user_id" = :user_id;
+      is_array_result: false
+      params:
+        - name: user_id
+          type: string
+          location: query
+          required: true
+    - group: Categories
+      http_method: GET
+      http_path: /categories
+      mcp_method: get_categories
+      summary: Retrieve all categories for a user.
+      description: Fetches a list of all financial categories associated with the authenticated user.
+      query: SELECT id, name, description, type, color, icon, is_default, created_at, updated_at FROM "financial"."categories" WHERE "user_id" = :user_id ORDER BY "name";
+      is_array_result: true
+      params:
+        - name: user_id
+          type: string
+          location: query
+          required: true
+    - group: Categories
+      http_method: GET
+      http_path: /categories/{categoryId}
+      mcp_method: get_category_by_id
+      summary: Retrieve a specific category by its ID.
+      description: Fetches a single financial category by its unique ID for the authenticated user.
+      query: SELECT id, name, description, type, color, icon, is_default, created_at, updated_at FROM "financial"."categories" WHERE "id" = :categoryId AND "user_id" = :user_id;
+      is_array_result: false
+      params:
+        - name: categoryId
+          type: string
+          location: path
+          required: true
+        - name: user_id
+          type: string
+          location: query
+          required: true
+    - group: Categories
+      http_method: GET
+      http_path: /categories/expenses/total
+      mcp_method: get_total_expenses_by_category
+      summary: Calculate total expenses for each category for a user.
+      description: Returns the sum of expenses for each category for the authenticated user.
+      query: SELECT c.id, c.name, SUM(e.amount) / 100.0 AS total_expenses FROM "financial"."entries" e JOIN "financial"."categories" c ON e.category_id = c.id WHERE e."user_id" = :user_id AND e."type" = 'EXPENSE' GROUP BY c.id, c.name ORDER BY c.name;
+      is_array_result: true
+      params:
+        - name: user_id
+          type: string
+          location: query
+          required: true
+    - group: Categories
+      http_method: GET
+      http_path: /categories/income/total
+      mcp_method: get_total_income_by_category
+      summary: Calculate total income for each category for a user.
+      description: Returns the sum of income for each category for the authenticated user.
+      query: SELECT c.id, c.name, SUM(e.amount) / 100.0 AS total_income FROM "financial"."entries" e JOIN "financial"."categories" c ON e.category_id = c.id WHERE e."user_id" = :user_id AND e."type" = 'INCOME' GROUP BY c.id, c.name ORDER BY c.name;
+      is_array_result: true
+      params:
+        - name: user_id
+          type: string
+          location: query
+          required: true
+    - group: Reports
+      http_method: GET
+      http_path: /reports/monthly-expenses
+      mcp_method: get_monthly_expenses
+      summary: Retrieve monthly expenses for a user.
+      description: Fetches a summary of expenses per month for the authenticated user.
+      query: SELECT CAST(DATE_TRUNC('month', date) AS DATE) AS month, SUM(amount) / 100.0 AS total_expenses FROM "financial"."entries" WHERE "user_id" = :user_id AND "type" = 'EXPENSE' GROUP BY CAST(DATE_TRUNC('month', date) AS DATE) ORDER BY month;
+      is_array_result: true
+      params:
+        - name: user_id
+          type: string
+          location: query
+          required: true
+    - group: Reports
+      http_method: GET
+      http_path: /reports/monthly-income
+      mcp_method: get_monthly_income
+      summary: Retrieve monthly income for a user.
+      description: Fetches a summary of income per month for the authenticated user.
+      query: SELECT CAST(DATE_TRUNC('month', date) AS DATE) AS month, SUM(amount) / 100.0 AS total_income FROM "financial"."entries" WHERE "user_id" = :user_id AND "type" = 'INCOME' GROUP BY CAST(DATE_TRUNC('month', date) AS DATE) ORDER BY month;
+      is_array_result: true
+      params:
+        - name: user_id
+          type: string
+          location: query
+          required: true
+    - group: Entries
+      http_method: GET
+      http_path: /entries/fixed-expenses
+      mcp_method: get_fixed_expenses
+      summary: Retrieve all fixed expense entries for a user.
+      description: Fetches a list of all fixed expense entries for the authenticated user. Supports pagination.
+      query: SELECT id, user_id, amount, date, description, category_id, is_fixed, created_at, updated_at FROM "financial"."entries" WHERE "user_id" = :user_id AND "type" = 'EXPENSE' AND "is_fixed" = true ORDER BY "created_at" DESC LIMIT :limit OFFSET :offset;
+      is_array_result: true
+      params:
+        - name: user_id
+          type: string
+          location: query
+          required: true
+        - name: offset
+          type: integer
+          location: query
+          required: false
+          default: 0
+        - name: limit
+          type: integer
+          location: query
+          required: false
+          default: 20
+    - group: Entries
+      http_method: GET
+      http_path: /entries/fixed-income
+      mcp_method: get_fixed_income
+      summary: Retrieve all fixed income entries for a user.
+      description: Fetches a list of all fixed income entries for the authenticated user. Supports pagination.
+      query: SELECT id, user_id, amount, date, description, category_id, is_fixed, created_at, updated_at FROM "financial"."entries" WHERE "user_id" = :user_id AND "type" = 'INCOME' AND "is_fixed" = true ORDER BY "created_at" DESC LIMIT :limit OFFSET :offset;
+      is_array_result: true
+      params:
+        - name: user_id
+          type: string
+          location: query
+          required: true
+        - name: offset
+          type: integer
+          location: query
+          required: false
+          default: 0
+        - name: limit
+          type: integer
+          location: query
+          required: false
+          default: 20
+  tables: []
+plugins: {}

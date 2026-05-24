@@ -1,0 +1,92 @@
+services:
+  api:
+    image: ${IMAGE:-ghcr.io/aleksandersousa/personal-financial-management-api}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${API_PORT:-3000}:3000"
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - IS_WORKER=false
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      centralmind:
+        condition: service_started
+    networks:
+      - financial-network
+
+  worker:
+    image: ${IMAGE:-ghcr.io/aleksandersousa/personal-financial-management-api}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    command: ["node", "dist/worker"]
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - IS_WORKER=true
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - financial-network
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=${DB_NAME}
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - financial-network
+
+  redis:
+    image: redis:8.4-alpine
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"${REDIS_PASSWORD}\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - financial-network
+
+  centralmind:
+    image: ghcr.io/centralmind/gateway:v0.2.19
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./centralmind/gateway.yaml:/config/gateway.yaml.template:ro
+      - ./centralmind/entrypoint.sh:/entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - financial-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  financial-network:
+    driver: bridge

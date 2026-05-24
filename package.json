@@ -39,6 +39,11 @@
     "docker:clean": "docker-compose -f .docker/docker-compose.yml --env-file .env down -v --remove-orphans",
     "docker:db": "docker-compose -f .docker/docker-compose.yml --env-file .env up db redis -d",
     "docker:db:clean": "docker-compose -f .docker/docker-compose.yml --env-file .env stop db && docker-compose -f .docker/docker-compose.yml --env-file .env rm -f db && (docker volume ls --format '{{.Name}}' | grep -E 'postgres_data' | xargs docker volume rm 2>/dev/null || true)",
+    "docker:prod:up": "docker compose -p financial-api -f .docker/docker-compose.prod.yml --env-file .env up -d",
+    "docker:prod:down": "docker compose -p financial-api -f .docker/docker-compose.prod.yml --env-file .env down",
+    "docker:prod:logs": "docker compose -p financial-api -f .docker/docker-compose.prod.yml --env-file .env logs -f api worker",
+    "docker:prod:migrate": "docker compose -p financial-api -f .docker/docker-compose.prod.yml --env-file .env run --rm api yarn migration:run",
+    "docker:prod:pull": "docker compose -p financial-api -f .docker/docker-compose.prod.yml --env-file .env pull",
     "prepare": "husky"
   },
   "keywords": [
