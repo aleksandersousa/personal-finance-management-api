@@ -18,10 +18,13 @@ services:
       - THROTTLE_LIMIT=${THROTTLE_LIMIT:-10}
       - FRONTEND_URL=${FRONTEND_URL}
       - DATABASE_SSL=${DATABASE_SSL:-false}
+      - GATEWAY_BASE_URL=${GATEWAY_BASE_URL:-http://centralmind:9090}
     depends_on:
       db:
         condition: service_healthy
       redis:
+        condition: service_started
+      centralmind:
         condition: service_started
     volumes:
       - ..:/app
@@ -63,6 +66,28 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - financial-network
+
+  centralmind:
+    image: ghcr.io/centralmind/gateway:v0.2.19
+    container_name: financial-centralmind
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CENTRALMIND_PORT:-9090}:9090"
+    env_file:
+      - ../.env
+    environment:
+      - DB_NAME=${DB_NAME:-financial_db}
+      - DB_USER=${DB_USER:-postgres}
+      - DB_PASSWORD=${DB_PASSWORD:-postgres}
+    volumes:
+      - ./centralmind/gateway.yaml:/config/gateway.yaml.template:ro
+      - ./centralmind/entrypoint.sh:/entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
     networks:
       - financial-network
 
