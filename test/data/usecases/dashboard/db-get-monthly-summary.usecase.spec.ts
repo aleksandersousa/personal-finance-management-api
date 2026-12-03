@@ -26,6 +26,7 @@ describe('DbGetMonthlySummaryUseCase', () => {
       getCurrentBalance: jest.fn(),
       getDistinctMonthsYears: jest.fn(),
       getAccumulatedStats: jest.fn(),
+      getOpenExpensesForMonth: jest.fn(),
       update: jest.fn(),
       togglePaymentStatus: jest.fn(),
       delete: jest.fn(),
@@ -66,6 +67,11 @@ describe('DbGetMonthlySummaryUseCase', () => {
       mockLogger,
       mockMetrics,
     );
+
+    mockEntryRepository.getOpenExpensesForMonth.mockResolvedValue({
+      currentMonth: [],
+      overdue: [],
+    });
   });
 
   describe('execute', () => {
@@ -235,6 +241,11 @@ describe('DbGetMonthlySummaryUseCase', () => {
         totalPaidExpenses: 42000,
         previousMonthsUnpaidExpenses: 1500,
         realBalance: 26000,
+      });
+
+      expect(result.openExpenses).toEqual({
+        currentMonth: [],
+        overdue: [],
       });
 
       expect(result.categoryBreakdown).toBeUndefined();

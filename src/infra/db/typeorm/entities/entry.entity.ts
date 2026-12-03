@@ -42,26 +42,43 @@ export class EntryEntity {
   @Column({ name: 'due_date', type: 'timestamp' })
   dueDate: Date;
 
-  @ManyToOne(() => UserEntity, user => user.entries)
+  @ManyToOne(
+    () => UserEntity,
+    user => user.entries,
+  )
   @JoinColumn({ name: 'id_user' })
   user: UserEntity;
 
-  @ManyToOne(() => CategoryEntity, category => category.entries, {
-    nullable: true,
-  })
+  @ManyToOne(
+    () => CategoryEntity,
+    category => category.entries,
+    {
+      nullable: true,
+    },
+  )
   @JoinColumn({ name: 'id_category' })
   category: CategoryEntity;
 
-  @ManyToOne(() => RecurrenceEntity, recurrence => recurrence.entries, {
-    nullable: true,
-  })
+  @ManyToOne(
+    () => RecurrenceEntity,
+    recurrence => recurrence.entries,
+    {
+      nullable: true,
+    },
+  )
   @JoinColumn({ name: 'id_recurrence' })
   recurrence: RecurrenceEntity;
 
-  @OneToMany(() => NotificationEntity, notification => notification.entry)
+  @OneToMany(
+    () => NotificationEntity,
+    notification => notification.entry,
+  )
   notifications: NotificationEntity[];
 
-  @OneToOne(() => PaymentEntity, payment => payment.entry)
+  @OneToOne(
+    () => PaymentEntity,
+    payment => payment.entry,
+  )
   payment?: PaymentEntity | null;
 
   @CreateDateColumn({ name: 'created_at' })

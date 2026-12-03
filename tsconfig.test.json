@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "./.jest-build",
+    "declaration": false,
+    "removeComments": false,
+    "tsBuildInfoFile": "./.jest-build/tsconfig.test.tsbuildinfo"
+  },
+  "include": ["src/**/*", "test/**/*"],
+  "exclude": ["node_modules", "dist", ".jest-build"]
+}
