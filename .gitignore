@@ -1,5 +1,6 @@
 # Compiled output
 /dist
+/.jest-build
 /node_modules
 
 # Logs

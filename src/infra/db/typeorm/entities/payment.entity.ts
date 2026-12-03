@@ -23,9 +23,13 @@ export class PaymentEntity {
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
-  @OneToOne(() => EntryEntity, entry => entry.payment, {
-    onDelete: 'CASCADE',
-  })
+  @OneToOne(
+    () => EntryEntity,
+    entry => entry.payment,
+    {
+      onDelete: 'CASCADE',
+    },
+  )
   @JoinColumn({ name: 'id_entry' })
   entry: EntryEntity;
 }

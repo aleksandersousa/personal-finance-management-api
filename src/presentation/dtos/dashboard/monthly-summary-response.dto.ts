@@ -224,6 +224,60 @@ export class AccumulatedSummaryDataDto {
   realBalance: number;
 }
 
+export class OpenExpenseItemDto {
+  @ApiProperty({
+    description: 'Entry id',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  id: string;
+
+  @ApiProperty({
+    description: 'Entry description',
+    example: 'Aluguel',
+  })
+  description: string;
+
+  @ApiProperty({
+    description: 'Entry amount in cents',
+    example: 150000,
+  })
+  amount: number;
+
+  @ApiProperty({
+    description: 'Due date',
+    example: '2026-04-10T00:00:00.000Z',
+  })
+  dueDate: Date;
+
+  @ApiProperty({
+    description: 'Category name',
+    example: 'Moradia',
+    nullable: true,
+  })
+  categoryName: string | null;
+
+  @ApiProperty({
+    description: 'Recurrence id when the expense is fixed',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    nullable: true,
+  })
+  recurrenceId: string | null;
+}
+
+export class OpenExpensesDto {
+  @ApiProperty({
+    description: 'Unpaid expenses due in the selected month',
+    type: [OpenExpenseItemDto],
+  })
+  currentMonth: OpenExpenseItemDto[];
+
+  @ApiProperty({
+    description: 'Unpaid expenses due before the selected month',
+    type: [OpenExpenseItemDto],
+  })
+  overdue: OpenExpenseItemDto[];
+}
+
 export class MonthlySummaryResponseDto {
   @ApiProperty({
     description: 'Month in YYYY-MM format',
@@ -242,6 +296,12 @@ export class MonthlySummaryResponseDto {
     type: AccumulatedSummaryDataDto,
   })
   accumulated: AccumulatedSummaryDataDto;
+
+  @ApiProperty({
+    description: 'Unpaid expenses for the selected month and overdue items',
+    type: OpenExpensesDto,
+  })
+  openExpenses: OpenExpensesDto;
 
   @ApiProperty({
     description: 'Category breakdown (optional)',

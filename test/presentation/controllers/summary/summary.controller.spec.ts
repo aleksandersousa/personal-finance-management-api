@@ -91,6 +91,10 @@ describe('SummaryController', () => {
         previousMonthsUnpaidExpenses: 1500,
         realBalance: 26000,
       },
+      openExpenses: {
+        currentMonth: [],
+        overdue: [],
+      },
       comparisonWithPrevious: {
         incomeChange: 200,
         expenseChange: -150,

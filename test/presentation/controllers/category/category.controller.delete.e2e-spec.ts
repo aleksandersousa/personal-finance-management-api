@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
-import * as request from 'supertest';
+import request from 'supertest';
 import { CategoryController } from '../../../../src/presentation/controllers/category.controller';
 import { DeleteCategoryUseCase } from '../../../../src/domain/usecases/delete-category.usecase';
 import { LoggerSpy } from '../../../infra/mocks/logging/logger.spy';

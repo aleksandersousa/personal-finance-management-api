@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
-import * as request from 'supertest';
+import request from 'supertest';
 import { ConfigModule } from '@nestjs/config';
 import { EntryController } from '@presentation/controllers/entry.controller';
 import { AddEntryUseCase } from '@domain/usecases/add-entry.usecase';

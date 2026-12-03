@@ -23,6 +23,7 @@ describe('DbToggleEntryPaymentStatusUseCase', () => {
       getCurrentBalance: jest.fn(),
       getDistinctMonthsYears: jest.fn(),
       getAccumulatedStats: jest.fn(),
+      getOpenExpensesForMonth: jest.fn(),
       update: jest.fn(),
       togglePaymentStatus: jest.fn(),
       delete: jest.fn(),

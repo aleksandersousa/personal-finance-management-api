@@ -71,9 +71,7 @@
           }
         },
         "summary": "Calculate the net balance for a user.",
-        "tags": [
-          "Entries"
-        ]
+        "tags": ["Entries"]
       }
     },
     "/categories": {
@@ -167,9 +165,7 @@
           }
         },
         "summary": "Retrieve all categories for a user.",
-        "tags": [
-          "Categories"
-        ]
+        "tags": ["Categories"]
       }
     },
     "/categories/expenses/total": {
@@ -243,9 +239,7 @@
           }
         },
         "summary": "Calculate total expenses for each category for a user.",
-        "tags": [
-          "Categories"
-        ]
+        "tags": ["Categories"]
       }
     },
     "/categories/income/total": {
@@ -319,9 +313,7 @@
           }
         },
         "summary": "Calculate total income for each category for a user.",
-        "tags": [
-          "Categories"
-        ]
+        "tags": ["Categories"]
       }
     },
     "/categories/{categoryId}": {
@@ -420,9 +412,7 @@
           }
         },
         "summary": "Retrieve a specific category by its ID.",
-        "tags": [
-          "Categories"
-        ]
+        "tags": ["Categories"]
       }
     },
     "/entries": {
@@ -536,9 +526,7 @@
           }
         },
         "summary": "Retrieve all financial entries for a user.",
-        "tags": [
-          "Entries"
-        ]
+        "tags": ["Entries"]
       }
     },
     "/entries/count": {
@@ -603,9 +591,7 @@
           }
         },
         "summary": "Get the total count of financial entries for a user.",
-        "tags": [
-          "Entries"
-        ]
+        "tags": ["Entries"]
       }
     },
     "/entries/expenses": {
@@ -716,9 +702,7 @@
           }
         },
         "summary": "Retrieve all expense entries for a user.",
-        "tags": [
-          "Entries"
-        ]
+        "tags": ["Entries"]
       }
     },
     "/entries/expenses/total": {
@@ -783,9 +767,7 @@
           }
         },
         "summary": "Calculate the total expenses for a user.",
-        "tags": [
-          "Entries"
-        ]
+        "tags": ["Entries"]
       }
     },
     "/entries/fixed-expenses": {
@@ -896,9 +878,7 @@
           }
         },
         "summary": "Retrieve all fixed expense entries for a user.",
-        "tags": [
-          "Entries"
-        ]
+        "tags": ["Entries"]
       }
     },
     "/entries/fixed-income": {
@@ -1009,9 +989,7 @@
           }
         },
         "summary": "Retrieve all fixed income entries for a user.",
-        "tags": [
-          "Entries"
-        ]
+        "tags": ["Entries"]
       }
     },
     "/entries/income": {
@@ -1122,9 +1100,7 @@
           }
         },
         "summary": "Retrieve all income entries for a user.",
-        "tags": [
-          "Entries"
-        ]
+        "tags": ["Entries"]
       }
     },
     "/entries/income/total": {
@@ -1189,9 +1165,7 @@
           }
         },
         "summary": "Calculate the total income for a user.",
-        "tags": [
-          "Entries"
-        ]
+        "tags": ["Entries"]
       }
     },
     "/entries/{entryId}": {
@@ -1294,9 +1268,7 @@
           }
         },
         "summary": "Retrieve a specific financial entry by its ID.",
-        "tags": [
-          "Entries"
-        ]
+        "tags": ["Entries"]
       }
     },
     "/raw/discover_data": {
@@ -1372,9 +1344,7 @@
           }
         },
         "summary": "Discover data structure",
-        "tags": [
-          "Raw"
-        ]
+        "tags": ["Raw"]
       }
     },
     "/raw/list_tables": {
@@ -1434,9 +1404,7 @@
           }
         },
         "summary": "List available tables",
-        "tags": [
-          "Raw"
-        ]
+        "tags": ["Raw"]
       }
     },
     "/raw/prepare_query": {
@@ -1493,9 +1461,7 @@
           }
         },
         "summary": "Verify and prepare query",
-        "tags": [
-          "Raw"
-        ]
+        "tags": ["Raw"]
       }
     },
     "/raw/query": {
@@ -1544,9 +1510,7 @@
           }
         },
         "summary": "Execute query",
-        "tags": [
-          "Raw"
-        ]
+        "tags": ["Raw"]
       }
     },
     "/reports/monthly-expenses": {
@@ -1618,9 +1582,7 @@
           }
         },
         "summary": "Retrieve monthly expenses for a user.",
-        "tags": [
-          "Reports"
-        ]
+        "tags": ["Reports"]
       }
     },
     "/reports/monthly-income": {
@@ -1692,9 +1654,7 @@
           }
         },
         "summary": "Retrieve monthly income for a user.",
-        "tags": [
-          "Reports"
-        ]
+        "tags": ["Reports"]
       }
     }
   },

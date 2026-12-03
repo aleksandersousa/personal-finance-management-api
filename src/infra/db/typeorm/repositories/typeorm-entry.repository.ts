@@ -15,6 +15,8 @@ import {
   MonthYear,
   AccumulatedStats,
   CategorySummaryItem,
+  OpenExpenseItem,
+  OpenExpensesResult,
   ToggleEntryPaymentStatusResult,
 } from '@/data/protocols/repositories/entry-repository';
 import { EntryModel } from '@domain/models/entry.model';
@@ -215,7 +217,6 @@ export class TypeormEntryRepository implements EntryRepository {
     const entries = await this.findByUserIdAndMonth(userId, year, month);
     let totalIncome = 0;
     let totalPaidExpenses = 0;
-    const totalUnpaidExpenses = 0;
     let fixedIncome = 0;
     let dynamicIncome = 0;
     let fixedPaidExpenses = 0;
@@ -260,7 +261,7 @@ export class TypeormEntryRepository implements EntryRepository {
       totalIncome,
       totalExpenses: totalPaidExpenses,
       totalPaidExpenses,
-      totalUnpaidExpenses,
+      totalUnpaidExpenses: fixedUnpaidExpenses + dynamicUnpaidExpenses,
       fixedIncome,
       dynamicIncome,
       fixedExpenses: fixedPaidExpenses,
@@ -392,6 +393,44 @@ export class TypeormEntryRepository implements EntryRepository {
       totalAccumulatedPaidExpenses,
       previousMonthsUnpaidExpenses,
       accumulatedBalance: totalAccumulatedIncome - totalAccumulatedPaidExpenses,
+    };
+  }
+
+  async getOpenExpensesForMonth(
+    userId: string,
+    year: number,
+    month: number,
+  ): Promise<OpenExpensesResult> {
+    const startOfMonth = new Date(year, month - 1, 1);
+    const endOfMonth = new Date(year, month, 0, 23, 59, 59);
+    const entries = await this.findByUserId(userId);
+    const unpaidExpenses = entries.filter(
+      entry => entry.category?.type === 'EXPENSE' && !entry.payment,
+    );
+
+    const toItem = (entry: EntryModel): OpenExpenseItem => ({
+      id: entry.id,
+      description: entry.description,
+      amount: entry.amount,
+      dueDate: entry.dueDate,
+      categoryName: entry.categoryName ?? entry.category?.name ?? null,
+      recurrenceId: entry.recurrenceId,
+    });
+
+    const byDueDate = (left: EntryModel, right: EntryModel) =>
+      new Date(left.dueDate).getTime() - new Date(right.dueDate).getTime();
+
+    return {
+      currentMonth: unpaidExpenses
+        .filter(
+          entry => entry.dueDate >= startOfMonth && entry.dueDate <= endOfMonth,
+        )
+        .sort(byDueDate)
+        .map(toItem),
+      overdue: unpaidExpenses
+        .filter(entry => entry.dueDate < startOfMonth)
+        .sort(byDueDate)
+        .map(toItem),
     };
   }
 
