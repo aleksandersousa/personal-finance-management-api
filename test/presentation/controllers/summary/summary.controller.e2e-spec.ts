@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
-import * as request from 'supertest';
+import request from 'supertest';
 import { ConfigModule } from '@nestjs/config';
 import { SummaryController } from '@presentation/controllers/summary.controller';
 import { GetMonthlySummaryUseCase } from '@domain/usecases/get-monthly-summary.usecase';
@@ -184,6 +184,10 @@ describe('SummaryController (e2e)', () => {
         totalPaidExpenses: 30000,
         previousMonthsUnpaidExpenses: 500,
         realBalance: 20000,
+      },
+      openExpenses: {
+        currentMonth: [],
+        overdue: [],
       },
       comparisonWithPrevious: {
         incomeChange: 200,

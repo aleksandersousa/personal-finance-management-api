@@ -37,13 +37,22 @@ export class UserEntity {
   @Column({ name: 'email_verified', type: 'boolean', default: false })
   emailVerified: boolean;
 
-  @OneToMany(() => EntryEntity, entry => entry.user)
+  @OneToMany(
+    () => EntryEntity,
+    entry => entry.user,
+  )
   entries?: EntryEntity[];
 
-  @OneToMany(() => NotificationEntity, notification => notification.user)
+  @OneToMany(
+    () => NotificationEntity,
+    notification => notification.user,
+  )
   notifications?: NotificationEntity[];
 
-  @ManyToMany(() => CategoryEntity, category => category.users)
+  @ManyToMany(
+    () => CategoryEntity,
+    category => category.users,
+  )
   @JoinTable({
     name: TABLE_NAMES.USER_CATEGORIES,
     joinColumn: { name: 'id_user', referencedColumnName: 'id' },
@@ -51,13 +60,22 @@ export class UserEntity {
   })
   categories: CategoryEntity[];
 
-  @OneToMany(() => EmailVerificationTokenEntity, token => token.user)
+  @OneToMany(
+    () => EmailVerificationTokenEntity,
+    token => token.user,
+  )
   emailVerificationTokens?: EmailVerificationTokenEntity[];
 
-  @OneToMany(() => PasswordResetTokenEntity, token => token.user)
+  @OneToMany(
+    () => PasswordResetTokenEntity,
+    token => token.user,
+  )
   passwordResetTokens?: PasswordResetTokenEntity[];
 
-  @OneToOne(() => UserSettingEntity, setting => setting.user)
+  @OneToOne(
+    () => UserSettingEntity,
+    setting => setting.user,
+  )
   userSetting?: UserSettingEntity;
 
   @CreateDateColumn({ name: 'created_at' })

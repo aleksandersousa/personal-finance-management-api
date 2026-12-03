@@ -17,8 +17,7 @@ export class JwtStrategyMockFactory {
       updatedAt: new Date('2024-01-01T00:00:00Z'),
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password, ...userWithoutPassword } = mockUser;
+    const { password: _password, ...userWithoutPassword } = mockUser;
 
     return {
       validate: jest.fn().mockResolvedValue(userWithoutPassword),
@@ -51,8 +50,7 @@ export class JwtStrategyMockFactory {
       updatedAt: new Date('2024-01-01T00:00:00Z'),
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password, ...userWithoutPassword } = mockUser;
+    const { password: _password, ...userWithoutPassword } = mockUser;
 
     return {
       validate: jest.fn().mockImplementation((payload: JwtPayload) => {

@@ -19,6 +19,9 @@ export class RecurrenceEntity {
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
-  @OneToMany(() => EntryEntity, entry => entry.recurrence)
+  @OneToMany(
+    () => EntryEntity,
+    entry => entry.recurrence,
+  )
   entries: EntryEntity[];
 }

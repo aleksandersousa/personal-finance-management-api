@@ -56,7 +56,12 @@ export class DbGetMonthlySummaryUseCase implements GetMonthlySummaryUseCase {
         request.month,
       );
 
-      // Build response
+      const openExpenses = await this.entryRepository.getOpenExpensesForMonth(
+        request.userId,
+        request.year,
+        request.month,
+      );
+
       const response: GetMonthlySummaryResponse = {
         month: `${request.year}-${String(request.month).padStart(2, '0')}`,
         summary: {
@@ -86,6 +91,7 @@ export class DbGetMonthlySummaryUseCase implements GetMonthlySummaryUseCase {
             accumulatedStats.previousMonthsUnpaidExpenses,
           realBalance: accumulatedStats.accumulatedBalance,
         },
+        openExpenses,
         comparisonWithPrevious: this.calculateComparison(
           currentStats,
           previousStats,

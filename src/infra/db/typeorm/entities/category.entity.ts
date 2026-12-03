@@ -32,10 +32,16 @@ export class CategoryEntity {
   @Column({ type: 'varchar' })
   type: CategoryType;
 
-  @OneToMany(() => EntryEntity, entry => entry.category)
+  @OneToMany(
+    () => EntryEntity,
+    entry => entry.category,
+  )
   entries: EntryEntity[];
 
-  @ManyToMany(() => UserEntity, user => user.categories)
+  @ManyToMany(
+    () => UserEntity,
+    user => user.categories,
+  )
   users: UserEntity[];
 
   @CreateDateColumn({ name: 'created_at' })

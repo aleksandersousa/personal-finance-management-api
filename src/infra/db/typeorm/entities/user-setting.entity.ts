@@ -29,7 +29,11 @@ export class UserSettingEntity {
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
-  @OneToOne(() => UserEntity, user => user.userSetting, { onDelete: 'CASCADE' })
+  @OneToOne(
+    () => UserEntity,
+    user => user.userSetting,
+    { onDelete: 'CASCADE' },
+  )
   @JoinColumn({ name: 'id_user' })
   user: UserEntity;
 }

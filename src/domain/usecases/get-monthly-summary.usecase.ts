@@ -60,10 +60,25 @@ export interface AccumulatedSummaryData {
   realBalance: number;
 }
 
+export interface OpenExpenseSummaryItem {
+  id: string;
+  description: string;
+  amount: number;
+  dueDate: Date;
+  categoryName: string | null;
+  recurrenceId: string | null;
+}
+
+export interface OpenExpensesSummary {
+  currentMonth: OpenExpenseSummaryItem[];
+  overdue: OpenExpenseSummaryItem[];
+}
+
 export interface GetMonthlySummaryResponse {
   month: string;
   summary: MonthlySummaryData;
   accumulated: AccumulatedSummaryData;
+  openExpenses: OpenExpensesSummary;
   categoryBreakdown?: CategoryBreakdownResult;
   comparisonWithPrevious: PreviousMonthComparison;
 }

@@ -1,6 +1,7 @@
 import {
   AccumulatedStats,
   CategorySummaryResult,
+  OpenExpensesResult,
   CreateEntryData,
   EntryMonthlyMirrorExistsQuery,
   EntryRepository,
@@ -212,6 +213,14 @@ export class EntryRepositoryStub implements EntryRepository {
       totalAccumulatedPaidExpenses: 0,
       previousMonthsUnpaidExpenses: 0,
       accumulatedBalance: 0,
+    };
+  }
+
+  async getOpenExpensesForMonth(): Promise<OpenExpensesResult> {
+    this.throwIfNeeded();
+    return {
+      currentMonth: [],
+      overdue: [],
     };
   }
 

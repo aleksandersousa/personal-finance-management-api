@@ -399,6 +399,7 @@ describe('TypeormEntryRepository', () => {
 
     expect(result.totalIncome).toBe(2000);
     expect(result.totalPaidExpenses).toBe(290);
+    expect(result.totalUnpaidExpenses).toBe(100);
     expect(result.fixedIncome).toBe(1500);
     expect(result.dynamicIncome).toBe(500);
     expect(result.fixedPaidExpenses).toBe(200);
@@ -575,6 +576,79 @@ describe('TypeormEntryRepository', () => {
     expect(result.totalAccumulatedPaidExpenses).toBe(250);
     expect(result.previousMonthsUnpaidExpenses).toBe(70);
     expect(result.accumulatedBalance).toBe(750);
+  });
+
+  it('lists unpaid expenses for the month and overdue items', async () => {
+    jest.spyOn(repository, 'findByUserId').mockResolvedValue([
+      {
+        ...makeEntryEntity({
+          id: 'open-month',
+          amount: 90,
+          description: 'Internet',
+          dueDate: new Date('2026-02-10'),
+          recurrenceId: 'r-internet',
+        }),
+        category: { type: 'EXPENSE', name: 'Moradia' },
+        categoryName: 'Moradia',
+        payment: null,
+      },
+      {
+        ...makeEntryEntity({
+          id: 'overdue',
+          amount: 70,
+          description: 'Aluguel',
+          dueDate: new Date('2026-01-20'),
+        }),
+        category: { type: 'EXPENSE', name: 'Moradia' },
+        categoryName: 'Moradia',
+        payment: null,
+      },
+      {
+        ...makeEntryEntity({
+          id: 'paid',
+          amount: 40,
+          dueDate: new Date('2026-02-08'),
+        }),
+        category: { type: 'EXPENSE' },
+        payment: {
+          id: 'p1',
+          entryId: 'paid',
+          amount: 40,
+          createdAt: new Date(),
+        },
+      },
+      {
+        ...makeEntryEntity({
+          id: 'income',
+          amount: 1000,
+          dueDate: new Date('2026-02-05'),
+        }),
+        category: { type: 'INCOME' },
+      },
+    ] as any);
+
+    const result = await repository.getOpenExpensesForMonth('user-1', 2026, 2);
+
+    expect(result.currentMonth).toEqual([
+      {
+        id: 'open-month',
+        description: 'Internet',
+        amount: 90,
+        dueDate: new Date('2026-02-10'),
+        categoryName: 'Moradia',
+        recurrenceId: 'r-internet',
+      },
+    ]);
+    expect(result.overdue).toEqual([
+      {
+        id: 'overdue',
+        description: 'Aluguel',
+        amount: 70,
+        dueDate: new Date('2026-01-20'),
+        categoryName: 'Moradia',
+        recurrenceId: null,
+      },
+    ]);
   });
 
   it('updates entry and throws when updated record does not exist', async () => {

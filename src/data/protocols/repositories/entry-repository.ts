@@ -94,6 +94,20 @@ export interface AccumulatedStats {
   accumulatedBalance: number;
 }
 
+export interface OpenExpenseItem {
+  id: string;
+  description: string;
+  amount: number;
+  dueDate: Date;
+  categoryName: string | null;
+  recurrenceId: string | null;
+}
+
+export interface OpenExpensesResult {
+  currentMonth: OpenExpenseItem[];
+  overdue: OpenExpenseItem[];
+}
+
 export interface ToggleEntryPaymentStatusResult {
   entryId: string;
   isPaid: boolean;
@@ -150,6 +164,11 @@ export interface EntryRepository {
     year: number,
     month: number,
   ): Promise<AccumulatedStats>;
+  getOpenExpensesForMonth(
+    userId: string,
+    year: number,
+    month: number,
+  ): Promise<OpenExpensesResult>;
   update(id: string, data: UpdateEntryData): Promise<EntryModel>;
   togglePaymentStatus(
     userId: string,
