@@ -180,13 +180,35 @@ jobs:
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest
 
+      - name: 🧹 Remove stale bind-mount paths on VPS
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/apps/financial_management/api
+            for path in \
+              prometheus/prometheus.yml \
+              prometheus/alerts.yml \
+              loki/config.yml \
+              promtail/config.yml \
+              tempo/config.yml \
+              tempo/overrides.yaml
+            do
+              if [ -d "$path" ]; then
+                rm -rf "$path"
+              fi
+            done
+
       - name: 🚚 Copy deploy files to VPS
         uses: appleboy/scp-action@master
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: '.docker/docker-compose.prod.yml,.docker/centralmind/gateway.yaml,.docker/centralmind/entrypoint.sh'
+          source: '.docker/docker-compose.prod.yml,.docker/centralmind,.docker/prometheus,.docker/grafana,.docker/loki,.docker/promtail,.docker/tempo'
           target: '~/apps/financial_management/api'
           strip_components: 1
 
