@@ -13,6 +13,7 @@ import { UuidGenerator } from '@infra/implementations/uuid-generator';
 import { AuthModule } from './auth.module';
 import { ObservabilityModule } from './observability.module';
 import { NotificationModule } from './notification.module';
+import { AccountModule } from './account.module';
 import {
   makeAddEntryFactory,
   makeDeleteEntryFactory,
@@ -33,6 +34,7 @@ import { ContextAwareLoggerService } from '@/infra/logging/context-aware-logger.
     ]),
     AuthModule,
     ObservabilityModule,
+    AccountModule,
     forwardRef(() => NotificationModule),
   ],
   controllers: [EntryController],
@@ -68,8 +70,9 @@ import { ContextAwareLoggerService } from '@/infra/logging/context-aware-logger.
         'EntryRepository',
         'UserRepository',
         'CategoryRepository',
-        'IdGenerator',
         { token: 'CreateNotificationUseCase', optional: true },
+        'AccountRepository',
+        'StatementRepository',
       ],
     },
     {
@@ -86,6 +89,8 @@ import { ContextAwareLoggerService } from '@/infra/logging/context-aware-logger.
         'CategoryRepository',
         { token: 'CreateNotificationUseCase', optional: true },
         { token: 'CancelNotificationUseCase', optional: true },
+        'AccountRepository',
+        'StatementRepository',
       ],
     },
     {
@@ -94,6 +99,7 @@ import { ContextAwareLoggerService } from '@/infra/logging/context-aware-logger.
       inject: [
         'EntryRepository',
         { token: 'CancelNotificationUseCase', optional: true },
+        'StatementRepository',
       ],
     },
     {

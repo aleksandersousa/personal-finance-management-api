@@ -74,6 +74,15 @@ export class EntryResponseDto {
   })
   isPaid: boolean;
 
+  @ApiProperty({ nullable: true, required: false })
+  statementId?: string | null;
+
+  @ApiProperty({ nullable: true, required: false })
+  accountId?: string | null;
+
+  @ApiProperty({ nullable: true, required: false })
+  accountName?: string | null;
+
   @ApiProperty({
     description: 'Entry creation date',
     example: '2025-01-15T10:00:00Z',

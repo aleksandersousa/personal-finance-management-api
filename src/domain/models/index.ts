@@ -7,3 +7,5 @@ export * from './password-reset-token.model';
 export * from './notification.model';
 export * from './payment.model';
 export * from './recurrence.model';
+export * from './account.model';
+export * from './statement.model';

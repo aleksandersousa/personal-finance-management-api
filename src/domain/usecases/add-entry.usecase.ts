@@ -8,6 +8,7 @@ export interface AddEntryRequest {
   issueDate: Date;
   dueDate: Date;
   recurrenceId?: string | null;
+  accountId?: string | null;
 }
 
 export interface AddEntryUseCase {

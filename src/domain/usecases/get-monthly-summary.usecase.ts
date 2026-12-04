@@ -67,11 +67,13 @@ export interface OpenExpenseSummaryItem {
   dueDate: Date;
   categoryName: string | null;
   recurrenceId: string | null;
+  kind?: 'entry' | 'statement';
 }
 
 export interface OpenExpensesSummary {
   currentMonth: OpenExpenseSummaryItem[];
   overdue: OpenExpenseSummaryItem[];
+  paid?: OpenExpenseSummaryItem[];
 }
 
 export interface GetMonthlySummaryResponse {

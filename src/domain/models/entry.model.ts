@@ -7,6 +7,9 @@ export interface EntryModel {
   recurrenceId: string | null;
   userId: string;
   categoryId: string | null;
+  statementId?: string | null;
+  accountId?: string | null;
+  accountName?: string | null;
   description: string;
   amount: number;
   issueDate: Date;

@@ -262,6 +262,12 @@ export class OpenExpenseItemDto {
     nullable: true,
   })
   recurrenceId: string | null;
+
+  @ApiProperty({
+    enum: ['entry', 'statement'],
+    required: false,
+  })
+  kind?: 'entry' | 'statement';
 }
 
 export class OpenExpensesDto {
@@ -276,6 +282,13 @@ export class OpenExpensesDto {
     type: [OpenExpenseItemDto],
   })
   overdue: OpenExpenseItemDto[];
+
+  @ApiProperty({
+    description: 'Paid bills in the selected month',
+    type: [OpenExpenseItemDto],
+    required: false,
+  })
+  paid?: OpenExpenseItemDto[];
 }
 
 export class MonthlySummaryResponseDto {

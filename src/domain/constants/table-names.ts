@@ -12,4 +12,6 @@ export const TABLE_NAMES = {
   PASSWORD_RESET_TOKENS: 'password_reset_tokens',
   NOTIFICATIONS: 'notifications',
   ENTRY_MONTHLY_PAYMENTS: 'entry_monthly_payments',
+  ACCOUNTS: 'accounts',
+  STATEMENTS: 'statements',
 };

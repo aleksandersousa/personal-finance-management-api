@@ -6,8 +6,14 @@ import { EntryModel } from '@domain/models/entry.model';
 import { EntryRepository } from '../protocols/repositories/entry-repository';
 import { UserRepository } from '../protocols/repositories/user-repository';
 import { CategoryRepository } from '../protocols/repositories/category-repository';
+import { AccountRepository } from '../protocols/repositories/account-repository';
+import { StatementRepository } from '../protocols/repositories/statement-repository';
 import { CreateNotificationUseCase } from '@domain/usecases/create-notification.usecase';
 import { CancelNotificationUseCase } from '@domain/usecases/cancel-notification.usecase';
+import {
+  assignCreditCardStatement,
+  deleteStatementIfEmpty,
+} from '../services/assign-credit-card-statement';
 
 export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
   constructor(
@@ -16,6 +22,8 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
     private readonly categoryRepository: CategoryRepository,
     private readonly createNotificationUseCase?: CreateNotificationUseCase,
     private readonly cancelNotificationUseCase?: CancelNotificationUseCase,
+    private readonly accountRepository?: AccountRepository,
+    private readonly statementRepository?: StatementRepository,
   ) {}
 
   async execute(request: UpdateEntryRequest): Promise<EntryModel> {
@@ -40,9 +48,10 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
 
     const issueDate = new Date(request.issueDate);
     issueDate.setHours(0, 0, 0, 0);
-    const dueDate = new Date(request.dueDate);
-    dueDate.setHours(0, 0, 0, 0);
-    if (dueDate.getTime() < issueDate.getTime()) {
+    let dueDate = new Date(request.dueDate);
+    const dueDateStart = new Date(request.dueDate);
+    dueDateStart.setHours(0, 0, 0, 0);
+    if (!request.accountId && dueDateStart.getTime() < issueDate.getTime()) {
       throw new Error('Due date cannot be before issue date');
     }
 
@@ -82,22 +91,57 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
       }
     }
 
-    // Check if date changed (for notification update)
-    const dateChanged =
-      existingEntry.dueDate.getTime() !== new Date(request.dueDate).getTime();
+    const previousStatementId = existingEntry.statementId ?? null;
+    let statementId: string | null = null;
+    if (request.accountId) {
+      if (!this.accountRepository || !this.statementRepository) {
+        throw new Error('Credit card accounts are not available');
+      }
+      if (request.recurrenceId) {
+        throw new Error('Credit card purchases cannot be recurring');
+      }
+      if (categoryType !== 'EXPENSE') {
+        throw new Error('Credit card purchases must be expenses');
+      }
+      const assigned = await assignCreditCardStatement(
+        this.accountRepository,
+        this.statementRepository,
+        request.userId,
+        request.accountId,
+        issueDate,
+      );
+      statementId = assigned.statementId;
+      dueDate = new Date(assigned.dueDate);
+    }
 
-    // Update entry
+    const dateChanged = existingEntry.dueDate.getTime() !== dueDate.getTime();
+
     const updatedEntry = await this.entryRepository.update(request.id, {
       description: request.description.trim(),
       amount: request.amount,
       issueDate: request.issueDate,
-      dueDate: request.dueDate,
+      dueDate,
       recurrenceId: request.recurrenceId ?? null,
       categoryId: request.categoryId,
+      statementId,
     });
 
-    // Handle notifications for EXPENSE entries
-    if (categoryType === 'EXPENSE' && user.notificationEnabled !== false) {
+    if (
+      previousStatementId &&
+      previousStatementId !== statementId &&
+      this.statementRepository
+    ) {
+      await deleteStatementIfEmpty(
+        this.statementRepository,
+        previousStatementId,
+      );
+    }
+
+    if (
+      categoryType === 'EXPENSE' &&
+      !statementId &&
+      user.notificationEnabled !== false
+    ) {
       // Cancel old notification if date changed
       if (dateChanged && this.cancelNotificationUseCase) {
         try {

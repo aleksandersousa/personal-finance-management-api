@@ -7,3 +7,5 @@ export * from './notification.entity';
 export * from './user-setting.entity';
 export * from './recurrence.entity';
 export * from './payment.entity';
+export * from './account.entity';
+export * from './statement.entity';

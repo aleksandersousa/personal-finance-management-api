@@ -5,11 +5,14 @@ import {
 } from '@domain/usecases/delete-entry.usecase';
 import { EntryRepository } from '../protocols/repositories/entry-repository';
 import { CancelNotificationUseCase } from '@domain/usecases/cancel-notification.usecase';
+import { StatementRepository } from '../protocols/repositories/statement-repository';
+import { deleteStatementIfEmpty } from '../services/assign-credit-card-statement';
 
 export class DbDeleteEntryUseCase implements DeleteEntryUseCase {
   constructor(
     private readonly entryRepository: EntryRepository,
     private readonly cancelNotificationUseCase?: CancelNotificationUseCase,
+    private readonly statementRepository?: StatementRepository,
   ) {}
 
   async execute(request: DeleteEntryRequest): Promise<DeleteEntryResponse> {
@@ -47,6 +50,10 @@ export class DbDeleteEntryUseCase implements DeleteEntryUseCase {
 
     // Perform soft delete
     const deletedAt = await this.entryRepository.softDelete(request.entryId);
+
+    if (this.statementRepository) {
+      await deleteStatementIfEmpty(this.statementRepository, entry.statementId);
+    }
 
     return {
       deletedAt,

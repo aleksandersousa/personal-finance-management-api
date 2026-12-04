@@ -6,3 +6,5 @@ export * from './health.controller';
 export * from './metrics.controller';
 export * from './summary.controller';
 export * from './sql-agent.controller';
+export * from './account.controller';
+export * from './statement.controller';

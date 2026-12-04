@@ -20,10 +20,23 @@ import {
   ToggleEntryPaymentStatusResult,
 } from '@/data/protocols/repositories/entry-repository';
 import { EntryModel } from '@domain/models/entry.model';
+import { StatementStatus } from '@domain/models/statement.model';
+import { formatCreditCardBillName } from '@domain/credit-card-cycle';
 import { EntryEntity } from '../entities/entry.entity';
 import { PaymentEntity } from '../entities/payment.entity';
 import { RecurrenceEntity } from '../entities/recurrence.entity';
 import type { Logger, Metrics } from '@/data/protocols';
+
+const ENTRY_RELATIONS = [
+  'category',
+  'recurrence',
+  'payment',
+  'statement',
+  'statement.account',
+];
+
+const isEntityPaid = (entity: EntryEntity) =>
+  !!entity.payment || entity.statement?.status === StatementStatus.PAID;
 
 @Injectable()
 export class TypeormEntryRepository implements EntryRepository {
@@ -58,6 +71,7 @@ export class TypeormEntryRepository implements EntryRepository {
       amount: data.amount,
       issueDate: data.issueDate,
       dueDate: data.dueDate,
+      statementId: data.statementId ?? null,
     });
     const saved = await this.entryRepository.save(entity);
     return this.mapToModel(saved);
@@ -66,7 +80,7 @@ export class TypeormEntryRepository implements EntryRepository {
   async findById(id: string): Promise<EntryModel | null> {
     const entry = await this.entryRepository.findOne({
       where: { id },
-      relations: ['category', 'recurrence', 'payment'],
+      relations: ENTRY_RELATIONS,
     });
     return entry ? this.mapToModel(entry) : null;
   }
@@ -74,7 +88,7 @@ export class TypeormEntryRepository implements EntryRepository {
   async findByUserId(userId: string): Promise<EntryModel[]> {
     const entries = await this.entryRepository.find({
       where: { userId },
-      relations: ['category', 'recurrence', 'payment'],
+      relations: ENTRY_RELATIONS,
       order: { dueDate: 'DESC' },
     });
     return entries.map(entry => this.mapToModel(entry));
@@ -92,6 +106,8 @@ export class TypeormEntryRepository implements EntryRepository {
       .leftJoinAndSelect('entry.category', 'category')
       .leftJoinAndSelect('entry.recurrence', 'recurrence')
       .leftJoinAndSelect('entry.payment', 'payment')
+      .leftJoinAndSelect('entry.statement', 'statement')
+      .leftJoinAndSelect('statement.account', 'account')
       .where('entry.userId = :userId', { userId })
       .andWhere('entry.dueDate >= :startDate', { startDate })
       .andWhere('entry.dueDate <= :endDate', { endDate })
@@ -124,6 +140,8 @@ export class TypeormEntryRepository implements EntryRepository {
       .leftJoinAndSelect('entry.category', 'category')
       .leftJoinAndSelect('entry.recurrence', 'recurrence')
       .leftJoinAndSelect('entry.payment', 'payment')
+      .leftJoinAndSelect('entry.statement', 'statement')
+      .leftJoinAndSelect('statement.account', 'account')
       .where('entry.userId = :userId', { userId })
       .andWhere('entry.dueDate >= :startDate', { startDate })
       .andWhere('entry.dueDate <= :endDate', { endDate });
@@ -156,7 +174,7 @@ export class TypeormEntryRepository implements EntryRepository {
       const value = Number(entry.amount);
       if (entry.category?.type === 'INCOME') {
         totalIncome += value;
-      } else if (entry.category?.type === 'EXPENSE' && entry.payment) {
+      } else if (entry.category?.type === 'EXPENSE' && isEntityPaid(entry)) {
         totalExpenses += value;
       }
     });
@@ -184,6 +202,8 @@ export class TypeormEntryRepository implements EntryRepository {
       .leftJoinAndSelect('entry.category', 'category')
       .leftJoinAndSelect('entry.recurrence', 'recurrence')
       .leftJoinAndSelect('entry.payment', 'payment')
+      .leftJoinAndSelect('entry.statement', 'statement')
+      .leftJoinAndSelect('statement.account', 'account')
       .where('entry.recurrenceId IS NOT NULL')
       .andWhere('recurrence.type = :type', { type: 'MONTHLY' })
       .andWhere('entry.issueDate >= :startDate', { startDate: query.startDate })
@@ -228,7 +248,7 @@ export class TypeormEntryRepository implements EntryRepository {
 
     entries.forEach(entry => {
       const isFixed = !!entry.recurrenceId;
-      const isPaid = !!entry.payment;
+      const isPaid = entry.isPaid;
       const entryType = entry.category?.type;
       if (entryType === 'INCOME') {
         totalIncome += entry.amount;
@@ -303,7 +323,7 @@ export class TypeormEntryRepository implements EntryRepository {
       item.count += 1;
       if (type === 'INCOME') {
         item.total += entry.amount;
-      } else if (entry.payment) {
+      } else if (entry.isPaid) {
         item.total += entry.amount;
       } else {
         item.unpaidAmount += entry.amount;
@@ -326,7 +346,7 @@ export class TypeormEntryRepository implements EntryRepository {
       .filter(entry => entry.category?.type === 'INCOME')
       .reduce((sum, entry) => sum + entry.amount, 0);
     const fixedExpenses = fixed
-      .filter(entry => entry.category?.type === 'EXPENSE' && !!entry.payment)
+      .filter(entry => entry.category?.type === 'EXPENSE' && entry.isPaid)
       .reduce((sum, entry) => sum + entry.amount, 0);
     return {
       fixedIncome,
@@ -342,7 +362,7 @@ export class TypeormEntryRepository implements EntryRepository {
       .filter(entry => entry.category?.type === 'INCOME')
       .reduce((sum, entry) => sum + entry.amount, 0);
     const totalExpenses = entries
-      .filter(entry => entry.category?.type === 'EXPENSE' && !!entry.payment)
+      .filter(entry => entry.category?.type === 'EXPENSE' && entry.isPaid)
       .reduce((sum, entry) => sum + entry.amount, 0);
     return totalIncome - totalExpenses;
   }
@@ -378,13 +398,13 @@ export class TypeormEntryRepository implements EntryRepository {
       .filter(entry => entry.category?.type === 'INCOME')
       .reduce((sum, entry) => sum + entry.amount, 0);
     const totalAccumulatedPaidExpenses = accumulated
-      .filter(entry => entry.category?.type === 'EXPENSE' && !!entry.payment)
+      .filter(entry => entry.category?.type === 'EXPENSE' && entry.isPaid)
       .reduce((sum, entry) => sum + entry.amount, 0);
     const previousMonthsUnpaidExpenses = entries
       .filter(
         entry =>
           entry.category?.type === 'EXPENSE' &&
-          !entry.payment &&
+          !entry.isPaid &&
           entry.dueDate < startOfMonth,
       )
       .reduce((sum, entry) => sum + entry.amount, 0);
@@ -404,33 +424,88 @@ export class TypeormEntryRepository implements EntryRepository {
     const startOfMonth = new Date(year, month - 1, 1);
     const endOfMonth = new Date(year, month, 0, 23, 59, 59);
     const entries = await this.findByUserId(userId);
-    const unpaidExpenses = entries.filter(
-      entry => entry.category?.type === 'EXPENSE' && !entry.payment,
+    const expenses = entries.filter(
+      entry => entry.category?.type === 'EXPENSE',
     );
 
-    const toItem = (entry: EntryModel): OpenExpenseItem => ({
+    const toEntryItem = (entry: EntryModel): OpenExpenseItem => ({
       id: entry.id,
       description: entry.description,
       amount: entry.amount,
       dueDate: entry.dueDate,
       categoryName: entry.categoryName ?? entry.category?.name ?? null,
       recurrenceId: entry.recurrenceId,
+      kind: 'entry',
     });
 
-    const byDueDate = (left: EntryModel, right: EntryModel) =>
+    const toStatementItems = (
+      source: EntryModel[],
+      paid: boolean,
+    ): OpenExpenseItem[] => {
+      const grouped = new Map<string, OpenExpenseItem>();
+      source
+        .filter(entry => Boolean(entry.statementId) && entry.isPaid === paid)
+        .forEach(entry => {
+          const statementId = entry.statementId as string;
+          const current = grouped.get(statementId);
+          if (current) {
+            current.amount += entry.amount;
+            return;
+          }
+          grouped.set(statementId, {
+            id: statementId,
+            description: formatCreditCardBillName(
+              entry.accountName || 'cartão',
+            ),
+            amount: entry.amount,
+            dueDate: entry.dueDate,
+            categoryName: null,
+            recurrenceId: null,
+            kind: 'statement',
+          });
+        });
+      return [...grouped.values()];
+    };
+
+    const byDueDate = (left: OpenExpenseItem, right: OpenExpenseItem) =>
       new Date(left.dueDate).getTime() - new Date(right.dueDate).getTime();
 
+    const unpaidRegular = expenses.filter(
+      entry => !entry.statementId && !entry.isPaid,
+    );
+    const unpaidStatements = toStatementItems(expenses, false);
+    const paidRegular = expenses.filter(
+      entry =>
+        !entry.statementId &&
+        entry.isPaid &&
+        entry.dueDate >= startOfMonth &&
+        entry.dueDate <= endOfMonth,
+    );
+    const paidStatements = toStatementItems(expenses, true).filter(
+      item => item.dueDate >= startOfMonth && item.dueDate <= endOfMonth,
+    );
+
     return {
-      currentMonth: unpaidExpenses
-        .filter(
-          entry => entry.dueDate >= startOfMonth && entry.dueDate <= endOfMonth,
-        )
-        .sort(byDueDate)
-        .map(toItem),
-      overdue: unpaidExpenses
-        .filter(entry => entry.dueDate < startOfMonth)
-        .sort(byDueDate)
-        .map(toItem),
+      currentMonth: [
+        ...unpaidRegular
+          .filter(
+            entry =>
+              entry.dueDate >= startOfMonth && entry.dueDate <= endOfMonth,
+          )
+          .map(toEntryItem),
+        ...unpaidStatements.filter(
+          item => item.dueDate >= startOfMonth && item.dueDate <= endOfMonth,
+        ),
+      ].sort(byDueDate),
+      overdue: [
+        ...unpaidRegular
+          .filter(entry => entry.dueDate < startOfMonth)
+          .map(toEntryItem),
+        ...unpaidStatements.filter(item => item.dueDate < startOfMonth),
+      ].sort(byDueDate),
+      paid: [...paidRegular.map(toEntryItem), ...paidStatements].sort(
+        byDueDate,
+      ),
     };
   }
 
@@ -438,7 +513,7 @@ export class TypeormEntryRepository implements EntryRepository {
     await this.entryRepository.update(id, data);
     const updated = await this.entryRepository.findOne({
       where: { id },
-      relations: ['category', 'recurrence', 'payment'],
+      relations: ENTRY_RELATIONS,
     });
     if (!updated) {
       throw new Error('Entry not found');
@@ -462,6 +537,10 @@ export class TypeormEntryRepository implements EntryRepository {
 
     if (entry.userId !== userId) {
       throw new Error('Unauthorized');
+    }
+
+    if (entry.statementId) {
+      throw new Error('Credit card purchases cannot be paid individually');
     }
 
     if (isPaid) {
@@ -540,7 +619,10 @@ export class TypeormEntryRepository implements EntryRepository {
             createdAt: entity.payment.createdAt,
           }
         : null,
-      isPaid: !!entity.payment,
+      isPaid: isEntityPaid(entity),
+      statementId: entity.statementId ?? null,
+      accountId: entity.statement?.accountId ?? null,
+      accountName: entity.statement?.account?.name ?? null,
       entryType: entity.category?.type,
       category: entity.category
         ? {

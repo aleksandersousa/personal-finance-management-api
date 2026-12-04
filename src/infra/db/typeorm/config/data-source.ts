@@ -11,6 +11,8 @@ import { PasswordResetTokenEntity } from '../entities/password-reset-token.entit
 import { UserSettingEntity } from '../entities/user-setting.entity';
 import { RecurrenceEntity } from '../entities/recurrence.entity';
 import { PaymentEntity } from '../entities/payment.entity';
+import { AccountEntity } from '../entities/account.entity';
+import { StatementEntity } from '../entities/statement.entity';
 
 const configService = new ConfigService();
 const dbSchema = configService.get<string>('DB_SCHEMA') || 'financial';
@@ -35,6 +37,8 @@ export const AppDataSource = new DataSource({
     UserSettingEntity,
     RecurrenceEntity,
     PaymentEntity,
+    AccountEntity,
+    StatementEntity,
   ],
   migrations: migrationPaths,
   migrationsTableName: 'migrations',
@@ -60,6 +64,8 @@ export const typeOrmConfig = {
     UserSettingEntity,
     RecurrenceEntity,
     PaymentEntity,
+    AccountEntity,
+    StatementEntity,
   ],
   migrations: migrationPaths,
   migrationsTableName: 'migrations',
