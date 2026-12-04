@@ -189,18 +189,15 @@ jobs:
           script: |
             set -e
             cd ~/apps/financial_management/api
-            for path in \
-              prometheus/prometheus.yml \
-              prometheus/alerts.yml \
-              loki/config.yml \
-              promtail/config.yml \
-              tempo/config.yml \
-              tempo/overrides.yaml
-            do
-              if [ -d "$path" ]; then
-                rm -rf "$path"
-              fi
-            done
+            if [ -f docker-compose.prod.yml ]; then
+              docker compose -p financial-api -f docker-compose.prod.yml rm -f -s prometheus grafana loki promtail tempo || true
+            fi
+            docker run --rm -v "$HOME/apps/financial_management/api:/work" alpine rm -rf \
+              /work/prometheus \
+              /work/grafana \
+              /work/loki \
+              /work/promtail \
+              /work/tempo
 
       - name: 🚚 Copy deploy files to VPS
         uses: appleboy/scp-action@master
