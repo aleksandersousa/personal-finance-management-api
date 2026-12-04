@@ -12,12 +12,15 @@ export class FinancialMetricsService implements Metrics {
   private readonly activeUsersGauge: Gauge<string>;
   private readonly dbQueriesTotal: Counter<string>;
   private readonly dbQueryDuration: Histogram<string>;
+  private readonly jobsProcessedTotal: Counter<string>;
+  private readonly jobDuration: Histogram<string>;
+  private readonly activeUserSeen = new Map<string, number>();
+  private readonly activeUserWindowMs = 5 * 60 * 1000;
+  private readonly hourlyUserWindowMs = 60 * 60 * 1000;
 
   constructor() {
-    // Clear existing metrics to avoid conflicts
     register.clear();
 
-    // HTTP Metrics
     this.httpRequestsTotal = new Counter({
       name: 'http_requests_total',
       help: 'Total number of HTTP requests',
@@ -31,28 +34,24 @@ export class FinancialMetricsService implements Metrics {
       buckets: [0.1, 0.5, 1, 2, 5],
     });
 
-    // Authentication Metrics
     this.authEventsTotal = new Counter({
       name: 'auth_events_total',
       help: 'Total number of authentication events',
       labelNames: ['event_type', 'status'],
     });
 
-    // Financial Metrics
     this.financialTransactionsTotal = new Counter({
       name: 'financial_transactions_total',
       help: 'Total number of financial transactions',
       labelNames: ['type', 'status'],
     });
 
-    // Error Metrics
     this.apiErrorsTotal = new Counter({
       name: 'api_errors_total',
       help: 'Total number of API errors',
       labelNames: ['endpoint', 'error_type'],
     });
 
-    // Database Metrics
     this.dbQueriesTotal = new Counter({
       name: 'db_queries_total',
       help: 'Total number of database queries',
@@ -66,14 +65,25 @@ export class FinancialMetricsService implements Metrics {
       buckets: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5],
     });
 
-    // Active Users
     this.activeUsersGauge = new Gauge({
       name: 'financial_active_users',
       help: 'Number of active users',
       labelNames: ['period'],
     });
 
-    // Register all metrics
+    this.jobsProcessedTotal = new Counter({
+      name: 'jobs_processed_total',
+      help: 'Total number of queue jobs processed',
+      labelNames: ['queue', 'status'],
+    });
+
+    this.jobDuration = new Histogram({
+      name: 'job_duration_seconds',
+      help: 'Duration of queue jobs in seconds',
+      labelNames: ['queue', 'status'],
+      buckets: [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30],
+    });
+
     register.registerMetric(this.httpRequestsTotal);
     register.registerMetric(this.httpRequestDuration);
     register.registerMetric(this.authEventsTotal);
@@ -82,6 +92,8 @@ export class FinancialMetricsService implements Metrics {
     register.registerMetric(this.activeUsersGauge);
     register.registerMetric(this.dbQueriesTotal);
     register.registerMetric(this.dbQueryDuration);
+    register.registerMetric(this.jobsProcessedTotal);
+    register.registerMetric(this.jobDuration);
   }
 
   recordHttpRequest(
@@ -124,11 +136,41 @@ export class FinancialMetricsService implements Metrics {
     this.dbQueryDuration.observe({ operation, table, status }, duration / 1000);
   }
 
+  recordJob(queue: string, status: 'success' | 'error', duration: number) {
+    this.jobsProcessedTotal.inc({ queue, status });
+    this.jobDuration.observe({ queue, status }, duration / 1000);
+  }
+
+  trackActiveUser(userId: string) {
+    this.activeUserSeen.set(userId, Date.now());
+    this.refreshActiveUserGauges();
+  }
+
   updateActiveUsers(period: string, count: number) {
     this.activeUsersGauge.set({ period }, count);
   }
 
   async getMetrics(): Promise<string> {
+    this.refreshActiveUserGauges();
     return register.metrics();
+  }
+
+  private refreshActiveUserGauges(now = Date.now()) {
+    let last5m = 0;
+    let last1h = 0;
+
+    for (const [userId, lastSeen] of this.activeUserSeen) {
+      if (now - lastSeen > this.hourlyUserWindowMs) {
+        this.activeUserSeen.delete(userId);
+        continue;
+      }
+      last1h += 1;
+      if (now - lastSeen <= this.activeUserWindowMs) {
+        last5m += 1;
+      }
+    }
+
+    this.activeUsersGauge.set({ period: '5m' }, last5m);
+    this.activeUsersGauge.set({ period: '1h' }, last1h);
   }
 }

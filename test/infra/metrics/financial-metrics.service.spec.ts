@@ -109,7 +109,7 @@ describe('FinancialMetricsService', () => {
     });
 
     it('should register all metrics', () => {
-      expect(register.registerMetric).toHaveBeenCalledTimes(8);
+      expect(register.registerMetric).toHaveBeenCalledTimes(10);
     });
   });
 

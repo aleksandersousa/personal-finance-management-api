@@ -168,12 +168,7 @@ describe('TraceContextMiddleware', () => {
         mockNext,
       );
 
-      // Assert
-      // Express automatically converts array headers to comma-separated string
-      expect(mockRequest.traceContext?.traceId).toEqual([
-        'first-trace-id',
-        'second-trace-id',
-      ]);
+      expect(mockRequest.traceContext?.traceId).toBe('first-trace-id');
     });
 
     it('should handle empty x-trace-id header by generating new traceId', () => {

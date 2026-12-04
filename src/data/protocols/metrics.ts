@@ -14,6 +14,8 @@ export interface Metrics {
     status: 'success' | 'error',
     duration: number,
   ): void;
+  recordJob(queue: string, status: 'success' | 'error', duration: number): void;
+  trackActiveUser(userId: string): void;
   updateActiveUsers(period: string, count: number): void;
   getMetrics(): Promise<string>;
 }

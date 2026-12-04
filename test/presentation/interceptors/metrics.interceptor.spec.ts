@@ -198,36 +198,29 @@ describe('MetricsInterceptor', () => {
       });
     });
 
-    it('should not record metrics when handler throws error immediately', done => {
-      // Arrange
+    it('should record metrics when handler throws error immediately', done => {
       const error = new Error('Handler error');
       mockResponse.statusCode = 500;
 
       mockCallHandler.handle.mockReturnValue(throwError(() => error));
 
-      // Act
       const result$ = interceptor.intercept(
         mockExecutionContext,
         mockCallHandler,
       );
 
-      // Assert
       result$.subscribe({
         next: () => {
           done.fail('Should not emit next value when error occurs');
         },
         error: err => {
           expect(err).toBe(error);
-
-          // When the observable errors immediately, tap is not executed
-          // so metrics are not recorded, which is the expected behavior
-          expect(metricsSpy.hasRecordedMetric('http_requests_total')).toBe(
-            false,
-          );
           expect(
-            metricsSpy.hasRecordedMetric('http_request_duration_seconds'),
-          ).toBe(false);
-
+            metricsSpy.hasRecordedHttpRequest('POST', '/entries', 500),
+          ).toBe(true);
+          expect(metricsSpy.hasRecordedApiError('POST /entries', '500')).toBe(
+            true,
+          );
           done();
         },
       });
@@ -475,12 +468,10 @@ describe('MetricsInterceptor', () => {
         },
         error: error => {
           expect(error).toBe(expectedError);
-
-          // When error occurs immediately, tap is not executed, so no metrics are recorded
-          expect(metricsSpy.getMetricCount('http_requests_total')).toBe(0);
+          expect(metricsSpy.getMetricCount('http_requests_total')).toBe(1);
           expect(
             metricsSpy.getMetricCount('http_request_duration_seconds'),
-          ).toBe(0);
+          ).toBe(1);
 
           done();
         },

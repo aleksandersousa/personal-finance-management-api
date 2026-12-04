@@ -10,6 +10,7 @@ import {
   UnauthorizedException,
   type Logger,
 } from '@nestjs/common';
+import type { Metrics } from '@/data/protocols';
 import { Request } from 'express';
 import {
   ApiBadRequestResponse,
@@ -60,6 +61,8 @@ export class AuthController {
     private readonly resetPasswordUseCase: ResetPasswordUseCase,
     @Inject('Logger')
     private readonly logger: Logger,
+    @Inject('Metrics')
+    private readonly metrics: Metrics,
   ) {}
 
   @Post('register')
@@ -84,6 +87,8 @@ export class AuthController {
         password: registerUserDto.password,
       });
 
+      this.metrics.recordAuthEvent('register', 'success');
+
       return {
         id: result.user.id,
         name: result.user.name,
@@ -94,6 +99,7 @@ export class AuthController {
         message: result.message,
       };
     } catch (error) {
+      this.metrics.recordAuthEvent('register', 'failed');
       if (error.message.includes('already exists')) {
         this.logger.error(
           'User already exists',
@@ -141,6 +147,9 @@ export class AuthController {
         ipAddress,
       });
 
+      this.metrics.recordAuthEvent('login', 'success');
+      this.metrics.trackActiveUser(result.user.id);
+
       return {
         user: {
           id: result.user.id,
@@ -154,6 +163,7 @@ export class AuthController {
         },
       };
     } catch (error) {
+      this.metrics.recordAuthEvent('login', 'failed');
       if (error.message.includes('Email not verified')) {
         this.logger.error('Email not verified', error.stack, 'AuthController');
         throw new UnauthorizedException(error.message);
@@ -194,11 +204,14 @@ export class AuthController {
         token: verifyEmailDto.token,
       });
 
+      this.metrics.recordAuthEvent('verify_email', 'success');
+
       return {
         success: result.success,
         message: result.message,
       };
     } catch (error) {
+      this.metrics.recordAuthEvent('verify_email', 'failed');
       this.logger.error(
         'Email verification failed',
         error.stack,
@@ -224,11 +237,14 @@ export class AuthController {
         email: resendVerificationDto.email,
       });
 
+      this.metrics.recordAuthEvent('resend_verification', 'success');
+
       return {
         success: result.success,
         message: result.message,
       };
     } catch (error) {
+      this.metrics.recordAuthEvent('resend_verification', 'failed');
       this.logger.error(
         'Resend verification failed',
         error.stack,
@@ -258,11 +274,14 @@ export class AuthController {
         refreshToken: refreshTokenDto.refreshToken,
       });
 
+      this.metrics.recordAuthEvent('refresh', 'success');
+
       return {
         accessToken: result.accessToken,
         expiresIn: 900, // 15 minutes
       };
-    } catch (error) {
+    } catch {
+      this.metrics.recordAuthEvent('refresh', 'failed');
       throw new UnauthorizedException('Invalid refresh token');
     }
   }
@@ -288,11 +307,14 @@ export class AuthController {
         email: requestPasswordResetDto.email,
       });
 
+      this.metrics.recordAuthEvent('forgot_password', 'success');
+
       return {
         success: result.success,
         message: result.message,
       };
     } catch (error) {
+      this.metrics.recordAuthEvent('forgot_password', 'failed');
       this.logger.error(
         'Password reset request failed',
         error.stack,
@@ -320,11 +342,14 @@ export class AuthController {
         newPassword: resetPasswordDto.newPassword,
       });
 
+      this.metrics.recordAuthEvent('reset_password', 'success');
+
       return {
         success: result.success,
         message: result.message,
       };
     } catch (error) {
+      this.metrics.recordAuthEvent('reset_password', 'failed');
       this.logger.error('Password reset failed', error.stack, 'AuthController');
       throw new BadRequestException(error.message);
     }

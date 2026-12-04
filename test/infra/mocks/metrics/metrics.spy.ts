@@ -128,6 +128,36 @@ export class MetricsSpy {
     });
   }
 
+  recordJob(
+    queue: string,
+    status: 'success' | 'error',
+    duration: number,
+  ): void {
+    this.recordedMetrics.push({
+      name: 'jobs_processed_total',
+      labels: { queue, status },
+      type: 'counter',
+      timestamp: new Date(),
+    });
+
+    this.recordedMetrics.push({
+      name: 'job_duration_seconds',
+      value: duration / 1000,
+      labels: { queue, status },
+      type: 'histogram',
+      timestamp: new Date(),
+    });
+  }
+
+  trackActiveUser(userId: string): void {
+    this.recordedMetrics.push({
+      name: 'financial_active_users',
+      labels: { userId },
+      type: 'gauge',
+      timestamp: new Date(),
+    });
+  }
+
   updateActiveUsers(period: string, count: number): void {
     this.recordedMetrics.push({
       name: 'financial_active_users',

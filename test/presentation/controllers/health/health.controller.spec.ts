@@ -1,16 +1,26 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { HealthController } from '@presentation/controllers/health.controller';
+import { DataSource } from 'typeorm';
 
 describe('HealthController', () => {
   let controller: HealthController;
   let originalEnv: NodeJS.ProcessEnv;
+  let mockDataSource: { query: jest.Mock };
 
   beforeEach(async () => {
-    // Store original environment variables
     originalEnv = { ...process.env };
+    mockDataSource = {
+      query: jest.fn().mockResolvedValue([{ '?column?': 1 }]),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [HealthController],
+      providers: [
+        {
+          provide: DataSource,
+          useValue: mockDataSource,
+        },
+      ],
     }).compile();
 
     controller = module.get<HealthController>(HealthController);
@@ -64,26 +74,15 @@ describe('HealthController', () => {
     });
 
     it('should handle errors and return error status', async () => {
-      // Arrange - Mock Math.floor to throw an error instead of process.uptime
-      const originalMathFloor = Math.floor;
-      jest.spyOn(Math, 'floor').mockImplementationOnce(() => {
-        throw new Error('Mock error for testing');
-      });
+      mockDataSource.query.mockRejectedValueOnce(new Error('db down'));
 
-      try {
-        // Act
-        const result = await controller.health();
+      const result = await controller.health();
 
-        // Assert
-        expect(result).toHaveProperty('status', 'error');
-        expect(result).toHaveProperty('database', 'unknown');
-        expect(result).toHaveProperty('uptime');
-        expect(result).toHaveProperty('timestamp');
-        expect(result).toHaveProperty('version');
-      } finally {
-        // Restore Math.floor
-        Math.floor = originalMathFloor;
-      }
+      expect(result).toHaveProperty('status', 'error');
+      expect(result).toHaveProperty('database', 'disconnected');
+      expect(result).toHaveProperty('uptime');
+      expect(result).toHaveProperty('timestamp');
+      expect(result).toHaveProperty('version');
     });
 
     it('should return consistent data structure', async () => {

@@ -4,7 +4,6 @@ import helmet from 'helmet';
 import { AppModule } from './main/modules/app.module';
 import { GlobalExceptionFilter } from './presentation/filters/global-exception.filter';
 import { ContextAwareLoggerService } from './infra/logging/context-aware-logger.service';
-import { FinancialMetricsService } from './infra/metrics/financial-metrics.service';
 import * as fs from 'fs';
 import * as path from 'path';
 import { startTracing, shutdownTracing } from './infra/tracing/opentelemetry';
@@ -40,7 +39,6 @@ async function bootstrap() {
 
   const configService = app.get(ConfigService);
   const logger = app.get(ContextAwareLoggerService);
-  const metricsService = app.get(FinancialMetricsService);
 
   // Application startup logging
   logger.logBusinessEvent({
@@ -109,9 +107,6 @@ async function bootstrap() {
   console.log(`📋 Queue Dashboard: http://localhost:${port}/admin/queues`);
   console.log(`🔍 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`📝 Logs: ${logsDir}`);
-
-  // Initialize metrics
-  metricsService.updateActiveUsers('startup', 1);
 }
 
 bootstrap().catch(error => {

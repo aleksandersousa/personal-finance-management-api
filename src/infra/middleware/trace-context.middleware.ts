@@ -1,8 +1,10 @@
 import { Injectable, NestMiddleware } from '@nestjs/common';
 import { NextFunction, Request, Response } from 'express';
-import { randomUUID } from 'crypto';
+import {
+  resolveTraceContext,
+  runWithTraceContext,
+} from '../tracing/trace-context';
 
-// Extend Request interface to include traceContext
 declare global {
   namespace Express {
     interface Request {
@@ -17,18 +19,12 @@ declare global {
 @Injectable()
 export class TraceContextMiddleware implements NestMiddleware {
   use(req: Request, res: Response, next: NextFunction): void {
-    // Generate or preserve traceId from headers
-    const traceId = (req.headers?.['x-trace-id'] as string) || randomUUID();
-    const spanId = randomUUID().split('-')[0];
+    const traceContext = resolveTraceContext(req.headers);
+    req.traceContext = traceContext;
 
-    // Set trace context on request
-    req.traceContext = { traceId, spanId };
+    res.setHeader('x-trace-id', traceContext.traceId);
+    res.setHeader('x-span-id', traceContext.spanId);
 
-    // Add headers for propagation to downstream services
-    res.setHeader('x-trace-id', traceId);
-    res.setHeader('x-span-id', spanId);
-
-    // Security headers
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('X-XSS-Protection', '1; mode=block');
@@ -38,6 +34,6 @@ export class TraceContextMiddleware implements NestMiddleware {
     );
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
 
-    next();
+    runWithTraceContext(traceContext, () => next());
   }
 }

@@ -16,6 +16,7 @@ import {
   ResendVerificationDto,
 } from '@presentation/dtos';
 import type { Logger } from '@data/protocols';
+import { MetricsSpy } from '../../../infra/mocks/metrics/metrics.spy';
 import type { Request } from 'express';
 
 describe('AuthController', () => {
@@ -28,6 +29,7 @@ describe('AuthController', () => {
   let mockRequestPasswordResetUseCase: jest.Mocked<RequestPasswordResetUseCase>;
   let mockResetPasswordUseCase: jest.Mocked<ResetPasswordUseCase>;
   let mockLogger: jest.Mocked<Logger>;
+  let metricsSpy: MetricsSpy;
 
   beforeEach(async () => {
     mockRegisterUserUseCase = {
@@ -61,6 +63,7 @@ describe('AuthController', () => {
       logSecurityEvent: jest.fn(),
       logPerformanceEvent: jest.fn(),
     };
+    metricsSpy = new MetricsSpy();
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AuthController],
@@ -96,6 +99,10 @@ describe('AuthController', () => {
         {
           provide: 'Logger',
           useValue: mockLogger,
+        },
+        {
+          provide: 'Metrics',
+          useValue: metricsSpy,
         },
       ],
     }).compile();

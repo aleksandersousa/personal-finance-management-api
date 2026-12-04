@@ -57,6 +57,8 @@ describe('DbGetMonthlySummaryUseCase', () => {
       recordTransaction: jest.fn(),
       recordApiError: jest.fn(),
       recordDbQuery: jest.fn(),
+      recordJob: jest.fn(),
+      trackActiveUser: jest.fn(),
       updateActiveUsers: jest.fn(),
       getMetrics: jest.fn(),
     };

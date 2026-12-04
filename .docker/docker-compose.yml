@@ -8,23 +8,70 @@ services:
     ports:
       - "${API_PORT:-3000}:3000"
     environment:
-      - NODE_ENV=${NODE_ENV:-development}
-      - DATABASE_URL=${DATABASE_URL}
-      - JWT_SECRET=${JWT_SECRET}
-      - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-15m}
-      - PORT=3000
-      - API_PREFIX=${API_PREFIX:-api/v1}
-      - THROTTLE_TTL=${THROTTLE_TTL:-60}
-      - THROTTLE_LIMIT=${THROTTLE_LIMIT:-10}
-      - FRONTEND_URL=${FRONTEND_URL}
-      - DATABASE_SSL=${DATABASE_SSL:-false}
-      - GATEWAY_BASE_URL=${GATEWAY_BASE_URL:-http://centralmind:9090}
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_URL: "postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@db:5432/${DB_NAME:-financial_db}?sslmode=disable"
+      DATABASE_SSL: "false"
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      PORT: "3000"
+      API_PREFIX: ${API_PREFIX:-api/v1}
+      THROTTLE_TTL: ${THROTTLE_TTL:-60}
+      THROTTLE_LIMIT: ${THROTTLE_LIMIT:-10}
+      FRONTEND_URL: ${FRONTEND_URL}
+      GATEWAY_BASE_URL: "http://centralmind:9090"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      TRACING_ENABLED: "${TRACING_ENABLED:-true}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://tempo:4318/v1/traces"
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-pfm-api}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: json
     depends_on:
       db:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
       centralmind:
+        condition: service_started
+      tempo:
+        condition: service_started
+    volumes:
+      - ..:/app
+      - /app/node_modules
+    networks:
+      - financial-network
+
+  worker:
+    build:
+      context: ..
+      dockerfile: .docker/Dockerfile
+    container_name: financial-worker
+    restart: unless-stopped
+    command: ["yarn", "worker:dev"]
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_URL: "postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@db:5432/${DB_NAME:-financial_db}?sslmode=disable"
+      DATABASE_SSL: "false"
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      FRONTEND_URL: ${FRONTEND_URL}
+      IS_WORKER: "true"
+      TRACING_ENABLED: "${TRACING_ENABLED:-true}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://tempo:4318/v1/traces"
+      OTEL_SERVICE_NAME: pfm-worker
+      WORKER_METRICS_PORT: "9464"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: json
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      tempo:
         condition: service_started
     volumes:
       - ..:/app
@@ -39,9 +86,9 @@ services:
     ports:
       - "${DB_PORT:-5432}:5432"
     environment:
-      - POSTGRES_DB=${DB_NAME:-financial_db}
-      - POSTGRES_USER=${DB_USER:-postgres}
-      - POSTGRES_PASSWORD=${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-financial_db}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -58,11 +105,13 @@ services:
     restart: unless-stopped
     ports:
       - "${REDIS_PORT:-6379}:6379"
-    command: redis-server --requirepass ${REDIS_PASSWORD:-}
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-}"]
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"${REDIS_PASSWORD:-}\" ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -78,9 +127,9 @@ services:
     env_file:
       - ../.env
     environment:
-      - DB_NAME=${DB_NAME:-financial_db}
-      - DB_USER=${DB_USER:-postgres}
-      - DB_PASSWORD=${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-financial_db}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
     volumes:
       - ./centralmind/gateway.yaml:/config/gateway.yaml.template:ro
       - ./centralmind/entrypoint.sh:/entrypoint.sh:ro
@@ -97,13 +146,14 @@ services:
     restart: unless-stopped
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus_data:/prometheus
     command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
-      - '--storage.tsdb.retention.time=15d'
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
     ports:
-      - '9090:9090'
+      - "9090:9090"
     networks:
       - financial-network
 
@@ -112,12 +162,21 @@ services:
     container_name: financial-grafana
     restart: unless-stopped
     environment:
-      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
     ports:
-      - '3002:3000'
+      - "3002:3000"
+    depends_on:
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_started
+      tempo:
+        condition: service_started
     networks:
       - financial-network
 
@@ -125,12 +184,12 @@ services:
     image: grafana/loki:3.1.1
     container_name: financial-loki
     restart: unless-stopped
-    command: -config.file=/etc/loki/config.yml
+    command: ["-config.file=/etc/loki/config.yml"]
     volumes:
       - ./loki/config.yml:/etc/loki/config.yml:ro
       - loki_data:/loki
     ports:
-      - '3100:3100'
+      - "3100:3100"
     networks:
       - financial-network
 
@@ -141,7 +200,7 @@ services:
     volumes:
       - ..:/app
       - ./promtail/config.yml:/etc/promtail/config.yml:ro
-    command: -config.file=/etc/promtail/config.yml
+    command: ["-config.file=/etc/promtail/config.yml"]
     networks:
       - financial-network
 
@@ -149,13 +208,14 @@ services:
     image: grafana/tempo:2.6.0
     container_name: financial-tempo
     restart: unless-stopped
-    command: [ "-config.file=/etc/tempo/config.yml" ]
+    command: ["-config.file=/etc/tempo/config.yml"]
     volumes:
       - ./tempo/config.yml:/etc/tempo/config.yml:ro
+      - ./tempo/overrides.yaml:/etc/tempo/overrides.yaml:ro
       - tempo_data:/var/tempo
     ports:
-      - "3200:3200"   # tempo HTTP API / traces
-      - "4318:4318"   # OTLP HTTP receiver
+      - "3200:3200"
+      - "4318:4318"
     networks:
       - financial-network
 
@@ -169,4 +229,4 @@ volumes:
 
 networks:
   financial-network:
-    driver: bridge 
+    driver: bridge

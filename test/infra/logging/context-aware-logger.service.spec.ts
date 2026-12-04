@@ -3,27 +3,34 @@ import { ContextAwareLoggerService } from '@infra/logging/context-aware-logger.s
 import * as winston from 'winston';
 
 // Mock winston
-jest.mock('winston', () => ({
-  createLogger: jest.fn(() => ({
-    info: jest.fn(),
-    error: jest.fn(),
-    warn: jest.fn(),
-    debug: jest.fn(),
-    verbose: jest.fn(),
-  })),
-  format: {
-    combine: jest.fn(() => 'combined-format'),
-    timestamp: jest.fn(() => 'timestamp'),
-    errors: jest.fn(() => 'errors'),
-    json: jest.fn(() => 'json'),
-    colorize: jest.fn(() => 'colorize'),
-    simple: jest.fn(() => 'simple'),
-  },
-  transports: {
-    Console: jest.fn(() => ({ type: 'console' })),
-    File: jest.fn(() => ({ type: 'file' })),
-  },
-}));
+jest.mock('winston', () => {
+  const format = Object.assign(
+    jest.fn(() => jest.fn(() => 'custom-format')),
+    {
+      combine: jest.fn(() => 'combined-format'),
+      timestamp: jest.fn(() => 'timestamp'),
+      errors: jest.fn(() => 'errors'),
+      json: jest.fn(() => 'json'),
+      colorize: jest.fn(() => 'colorize'),
+      simple: jest.fn(() => 'simple'),
+    },
+  );
+
+  return {
+    createLogger: jest.fn(() => ({
+      info: jest.fn(),
+      error: jest.fn(),
+      warn: jest.fn(),
+      debug: jest.fn(),
+      verbose: jest.fn(),
+    })),
+    format,
+    transports: {
+      Console: jest.fn(() => ({ type: 'console' })),
+      File: jest.fn(() => ({ type: 'file' })),
+    },
+  };
+});
 
 describe('ContextAwareLoggerService', () => {
   let service: ContextAwareLoggerService;

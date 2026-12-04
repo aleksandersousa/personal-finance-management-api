@@ -1,25 +1,26 @@
 import type { ContextAwareLoggerService } from '@/infra/logging/context-aware-logger.service';
+import { shutdownTracing } from '@/infra/tracing/opentelemetry';
 import type { INestApplication } from '@nestjs/common';
 
 export const gracefulShutdown = (
   app: INestApplication<any>,
   logger: ContextAwareLoggerService,
 ) => {
-  process.on('SIGTERM', async () => {
+  const shutdown = async (signal: string) => {
     logger.logBusinessEvent({
       event: 'application_shutdown',
-      reason: 'SIGTERM',
+      reason: signal,
       uptime: process.uptime(),
     });
+    await shutdownTracing();
     await app.close();
+  };
+
+  process.on('SIGTERM', () => {
+    void shutdown('SIGTERM');
   });
 
-  process.on('SIGINT', async () => {
-    logger.logBusinessEvent({
-      event: 'application_shutdown',
-      reason: 'SIGINT',
-      uptime: process.uptime(),
-    });
-    await app.close();
+  process.on('SIGINT', () => {
+    void shutdown('SIGINT');
   });
 };
