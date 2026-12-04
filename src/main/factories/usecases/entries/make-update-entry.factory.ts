@@ -2,6 +2,8 @@ import type {
   UserRepository,
   EntryRepository,
   CategoryRepository,
+  AccountRepository,
+  StatementRepository,
 } from '@/data/protocols';
 import { DbUpdateEntryUseCase } from '@/data/usecases';
 import type { CreateNotificationUseCase } from '@domain/usecases/create-notification.usecase';
@@ -13,6 +15,8 @@ export const makeUpdateEntryFactory = (
   categoryRepository: CategoryRepository,
   createNotificationUseCase?: CreateNotificationUseCase,
   cancelNotificationUseCase?: CancelNotificationUseCase,
+  accountRepository?: AccountRepository,
+  statementRepository?: StatementRepository,
 ) => {
   return new DbUpdateEntryUseCase(
     entryRepository,
@@ -20,5 +24,7 @@ export const makeUpdateEntryFactory = (
     categoryRepository,
     createNotificationUseCase,
     cancelNotificationUseCase,
+    accountRepository,
+    statementRepository,
   );
 };

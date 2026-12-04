@@ -15,6 +15,7 @@ import { TABLE_NAMES } from '@/domain/constants';
 import { RecurrenceEntity } from './recurrence.entity';
 import { PaymentEntity } from './payment.entity';
 import { NotificationEntity } from './notification.entity';
+import { StatementEntity } from './statement.entity';
 
 @Entity(TABLE_NAMES.ENTRIES)
 export class EntryEntity {
@@ -29,6 +30,9 @@ export class EntryEntity {
 
   @Column({ name: 'id_recurrence', nullable: true })
   recurrenceId: string | null;
+
+  @Column({ name: 'id_statement', type: 'uuid', nullable: true })
+  statementId: string | null;
 
   @Column()
   description: string;
@@ -68,6 +72,14 @@ export class EntryEntity {
   )
   @JoinColumn({ name: 'id_recurrence' })
   recurrence: RecurrenceEntity;
+
+  @ManyToOne(
+    () => StatementEntity,
+    statement => statement.entries,
+    { nullable: true, onDelete: 'SET NULL' },
+  )
+  @JoinColumn({ name: 'id_statement' })
+  statement: StatementEntity | null;
 
   @OneToMany(
     () => NotificationEntity,

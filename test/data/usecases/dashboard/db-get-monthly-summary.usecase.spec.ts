@@ -73,6 +73,7 @@ describe('DbGetMonthlySummaryUseCase', () => {
     mockEntryRepository.getOpenExpensesForMonth.mockResolvedValue({
       currentMonth: [],
       overdue: [],
+      paid: [],
     });
   });
 
@@ -248,6 +249,7 @@ describe('DbGetMonthlySummaryUseCase', () => {
       expect(result.openExpenses).toEqual({
         currentMonth: [],
         overdue: [],
+        paid: [],
       });
 
       expect(result.categoryBreakdown).toBeUndefined();

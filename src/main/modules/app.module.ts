@@ -5,6 +5,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { EntryModule } from './entry.module';
 import { AuthModule } from './auth.module';
 import { CategoryModule } from './category.module';
+import { AccountModule } from './account.module';
 import { ForecastModule } from './forecast.module';
 import { SummaryModule } from './summary.module';
 import { SqlAgentModule } from './sql-agent.module';
@@ -53,6 +54,7 @@ import { typeOrmConfig } from '@infra/db/typeorm/config/data-source';
     EntryModule,
     AuthModule,
     CategoryModule,
+    AccountModule,
     ForecastModule,
     SummaryModule,
     SqlAgentModule,

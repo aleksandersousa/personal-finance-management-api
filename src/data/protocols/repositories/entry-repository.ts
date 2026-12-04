@@ -7,6 +7,7 @@ export interface CreateEntryData {
   dueDate: Date;
   recurrenceId: string | null;
   categoryId: string | null;
+  statementId?: string | null;
   userId: string;
 }
 
@@ -17,6 +18,7 @@ export interface UpdateEntryData {
   dueDate?: Date;
   recurrenceId?: string | null;
   categoryId?: string | null;
+  statementId?: string | null;
 }
 
 export interface FindEntriesByMonthFilters {
@@ -101,11 +103,13 @@ export interface OpenExpenseItem {
   dueDate: Date;
   categoryName: string | null;
   recurrenceId: string | null;
+  kind?: 'entry' | 'statement';
 }
 
 export interface OpenExpensesResult {
   currentMonth: OpenExpenseItem[];
   overdue: OpenExpenseItem[];
+  paid: OpenExpenseItem[];
 }
 
 export interface ToggleEntryPaymentStatusResult {

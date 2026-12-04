@@ -74,4 +74,12 @@ export class CreateEntryDto {
   @IsString()
   @IsIn(['MONTHLY'])
   recurrenceType?: 'MONTHLY';
+
+  @ApiProperty({
+    description: 'Credit card account ID',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  accountId?: string | null;
 }

@@ -6,7 +6,10 @@ import { EntryModel } from '@domain/models/entry.model';
 import { EntryRepository } from '../protocols/repositories/entry-repository';
 import { UserRepository } from '../protocols/repositories/user-repository';
 import { CategoryRepository } from '../protocols/repositories/category-repository';
+import { AccountRepository } from '../protocols/repositories/account-repository';
+import { StatementRepository } from '../protocols/repositories/statement-repository';
 import { CreateNotificationUseCase } from '@domain/usecases/create-notification.usecase';
+import { assignCreditCardStatement } from '../services/assign-credit-card-statement';
 
 export class DbAddEntryUseCase implements AddEntryUseCase {
   constructor(
@@ -14,6 +17,8 @@ export class DbAddEntryUseCase implements AddEntryUseCase {
     private readonly userRepository: UserRepository,
     private readonly categoryRepository: CategoryRepository,
     private readonly createNotificationUseCase?: CreateNotificationUseCase,
+    private readonly accountRepository?: AccountRepository,
+    private readonly statementRepository?: StatementRepository,
   ) {}
 
   async execute(request: AddEntryRequest): Promise<EntryModel> {
@@ -29,9 +34,10 @@ export class DbAddEntryUseCase implements AddEntryUseCase {
 
     const issueDate = new Date(request.issueDate);
     issueDate.setHours(0, 0, 0, 0);
-    const dueDate = new Date(request.dueDate);
-    dueDate.setHours(0, 0, 0, 0);
-    if (dueDate.getTime() < issueDate.getTime()) {
+    let dueDate = new Date(request.dueDate);
+    const dueDateStart = new Date(request.dueDate);
+    dueDateStart.setHours(0, 0, 0, 0);
+    if (!request.accountId && dueDateStart.getTime() < issueDate.getTime()) {
       throw new Error('Due date cannot be before issue date');
     }
 
@@ -65,20 +71,42 @@ export class DbAddEntryUseCase implements AddEntryUseCase {
       }
     }
 
-    // Create entry
+    let statementId: string | null = null;
+    if (request.accountId) {
+      if (!this.accountRepository || !this.statementRepository) {
+        throw new Error('Credit card accounts are not available');
+      }
+      if (request.recurrenceId) {
+        throw new Error('Credit card purchases cannot be recurring');
+      }
+      if (categoryType !== 'EXPENSE') {
+        throw new Error('Credit card purchases must be expenses');
+      }
+      const assigned = await assignCreditCardStatement(
+        this.accountRepository,
+        this.statementRepository,
+        request.userId,
+        request.accountId,
+        issueDate,
+      );
+      statementId = assigned.statementId;
+      dueDate = new Date(assigned.dueDate);
+    }
+
     const entry = await this.entryRepository.create({
       userId: request.userId,
       description: request.description.trim(),
       amount: request.amount,
       issueDate: request.issueDate,
-      dueDate: request.dueDate,
+      dueDate,
       recurrenceId: request.recurrenceId ?? null,
       categoryId: request.categoryId,
+      statementId,
     });
 
-    // Create notification for EXPENSE entries if user has notifications enabled
     if (
       categoryType === 'EXPENSE' &&
+      !statementId &&
       this.createNotificationUseCase &&
       user.notificationEnabled !== false
     ) {

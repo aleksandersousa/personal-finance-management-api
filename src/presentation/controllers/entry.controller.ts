@@ -111,6 +111,7 @@ export class EntryController {
         issueDate: new Date(createEntryDto.issueDate),
         dueDate: new Date(createEntryDto.dueDate),
         categoryId: createEntryDto.categoryId,
+        accountId: createEntryDto.accountId,
       });
 
       const duration = Date.now() - startTime;
@@ -141,12 +142,14 @@ export class EntryController {
         categoryName: entry.categoryName,
         entryType: entry.entryType,
         recurrenceId: entry.recurrenceId,
-        isPaid: !!entry.payment,
+        isPaid: entry.isPaid,
+        statementId: entry.statementId ?? null,
+        accountId: entry.accountId ?? null,
+        accountName: entry.accountName ?? null,
         createdAt: entry.createdAt,
         updatedAt: entry.updatedAt,
       };
     } catch (error) {
-      // Log error
       this.logger.error(
         `Failed to create entry for user ${user.id}`,
         error.stack,
@@ -386,6 +389,7 @@ export class EntryController {
         issueDate: new Date(updateEntryDto.issueDate),
         dueDate: new Date(updateEntryDto.dueDate),
         categoryId: updateEntryDto.categoryId,
+        accountId: updateEntryDto.accountId,
       });
 
       const duration = Date.now() - startTime;
@@ -416,12 +420,14 @@ export class EntryController {
         categoryId: entry.categoryId,
         categoryName: entry.categoryName,
         entryType: entry.entryType,
-        isPaid: !!entry.payment,
+        isPaid: entry.isPaid,
+        statementId: entry.statementId ?? null,
+        accountId: entry.accountId ?? null,
+        accountName: entry.accountName ?? null,
         createdAt: entry.createdAt,
         updatedAt: entry.updatedAt,
       };
     } catch (error) {
-      // Log error
       this.logger.error(
         `Failed to update entry ${id} for user ${user.id}`,
         error.stack,

@@ -37,6 +37,7 @@ export class EntryRepositoryStub implements EntryRepository {
       recurrenceId: data.recurrenceId,
       userId: data.userId,
       categoryId: data.categoryId,
+      statementId: data.statementId ?? null,
       description: data.description,
       amount: data.amount,
       issueDate: data.issueDate,
@@ -221,6 +222,7 @@ export class EntryRepositoryStub implements EntryRepository {
     return {
       currentMonth: [],
       overdue: [],
+      paid: [],
     };
   }
 

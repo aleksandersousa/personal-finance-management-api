@@ -116,7 +116,10 @@ describe('TypeormEntryRepository', () => {
 
     const result = await repository.create(createData);
 
-    expect(mockRepository.create).toHaveBeenCalledWith(createData);
+    expect(mockRepository.create).toHaveBeenCalledWith({
+      ...createData,
+      statementId: null,
+    });
     expect(result.issueDate).toEqual(createData.issueDate);
     expect(result.dueDate).toEqual(createData.dueDate);
     expect(result.recurrenceId).toBeNull();
@@ -247,7 +250,13 @@ describe('TypeormEntryRepository', () => {
 
     expect(mockRepository.find).toHaveBeenCalledWith({
       where: { userId: 'user-1' },
-      relations: ['category', 'recurrence', 'payment'],
+      relations: [
+        'category',
+        'recurrence',
+        'payment',
+        'statement',
+        'statement.account',
+      ],
       order: { dueDate: 'DESC' },
     });
     expect(entries).toHaveLength(2);
@@ -374,6 +383,7 @@ describe('TypeormEntryRepository', () => {
       {
         ...makeEntryEntity({ id: 'e1', amount: 200, recurrenceId: 'r2' }),
         category: { type: 'EXPENSE' },
+        isPaid: true,
         payment: {
           id: 'p1',
           entryId: 'e1',
@@ -384,15 +394,18 @@ describe('TypeormEntryRepository', () => {
       {
         ...makeEntryEntity({ id: 'e2', amount: 90, recurrenceId: null }),
         category: { type: 'EXPENSE' },
+        isPaid: true,
         payment: { id: 'p2', entryId: 'e2', amount: 90, createdAt: new Date() },
       },
       {
         ...makeEntryEntity({ id: 'e3', amount: 70, recurrenceId: 'r3' }),
         category: { type: 'EXPENSE' },
+        isPaid: false,
       },
       {
         ...makeEntryEntity({ id: 'e4', amount: 30, recurrenceId: null }),
         category: { type: 'EXPENSE' },
+        isPaid: false,
       },
     ] as any;
     jest.spyOn(repository, 'findByUserIdAndMonth').mockResolvedValue(entries);
@@ -421,15 +434,18 @@ describe('TypeormEntryRepository', () => {
       {
         ...makeEntryEntity({ id: '2', amount: 80, categoryId: 'c1' }),
         category: { id: 'c1', name: 'Food', type: 'EXPENSE' },
+        isPaid: true,
         payment: { id: 'p1', entryId: '2', amount: 80, createdAt: new Date() },
       },
       {
         ...makeEntryEntity({ id: '3', amount: 50, categoryId: 'c1' }),
         category: { id: 'c1', name: 'Food', type: 'EXPENSE' },
+        isPaid: false,
       },
       {
         ...makeEntryEntity({ id: '4', amount: 40, categoryId: 'c2' }),
         category: { id: 'c2', name: 'Transport', type: 'EXPENSE' },
+        isPaid: true,
         payment: { id: 'p2', entryId: '4', amount: 40, createdAt: new Date() },
       },
       {
@@ -467,6 +483,7 @@ describe('TypeormEntryRepository', () => {
       {
         ...makeEntryEntity({ id: 'e1', amount: 400, recurrenceId: 'r2' }),
         category: { type: 'EXPENSE' },
+        isPaid: true,
         payment: {
           id: 'p1',
           entryId: 'e1',
@@ -477,6 +494,7 @@ describe('TypeormEntryRepository', () => {
       {
         ...makeEntryEntity({ id: 'e2', amount: 250, recurrenceId: 'r3' }),
         category: { type: 'EXPENSE' },
+        isPaid: false,
       },
       {
         ...makeEntryEntity({ id: 'e3', amount: 500, recurrenceId: null }),
@@ -485,6 +503,7 @@ describe('TypeormEntryRepository', () => {
       {
         ...makeEntryEntity({ id: 'e4', amount: 120, recurrenceId: null }),
         category: { type: 'EXPENSE' },
+        isPaid: true,
         payment: {
           id: 'p2',
           entryId: 'e4',
@@ -547,6 +566,7 @@ describe('TypeormEntryRepository', () => {
           dueDate: new Date('2026-02-10'),
         }),
         category: { type: 'EXPENSE' },
+        isPaid: true,
         payment: {
           id: 'p1',
           entryId: 'expense-paid',
@@ -561,6 +581,7 @@ describe('TypeormEntryRepository', () => {
           dueDate: new Date('2026-01-20'),
         }),
         category: { type: 'EXPENSE' },
+        isPaid: false,
       },
       {
         ...makeEntryEntity({
@@ -592,6 +613,7 @@ describe('TypeormEntryRepository', () => {
         }),
         category: { type: 'EXPENSE', name: 'Moradia' },
         categoryName: 'Moradia',
+        isPaid: false,
         payment: null,
       },
       {
@@ -603,6 +625,7 @@ describe('TypeormEntryRepository', () => {
         }),
         category: { type: 'EXPENSE', name: 'Moradia' },
         categoryName: 'Moradia',
+        isPaid: false,
         payment: null,
       },
       {
@@ -612,6 +635,7 @@ describe('TypeormEntryRepository', () => {
           dueDate: new Date('2026-02-08'),
         }),
         category: { type: 'EXPENSE' },
+        isPaid: true,
         payment: {
           id: 'p1',
           entryId: 'paid',
@@ -639,6 +663,7 @@ describe('TypeormEntryRepository', () => {
         dueDate: new Date('2026-02-10'),
         categoryName: 'Moradia',
         recurrenceId: 'r-internet',
+        kind: 'entry',
       },
     ]);
     expect(result.overdue).toEqual([
@@ -649,6 +674,18 @@ describe('TypeormEntryRepository', () => {
         dueDate: new Date('2026-01-20'),
         categoryName: 'Moradia',
         recurrenceId: null,
+        kind: 'entry',
+      },
+    ]);
+    expect(result.paid).toEqual([
+      {
+        id: 'paid',
+        description: 'Entry',
+        amount: 40,
+        dueDate: new Date('2026-02-08'),
+        categoryName: null,
+        recurrenceId: null,
+        kind: 'entry',
       },
     ]);
   });
