@@ -1,12 +1,10 @@
 echo "🔍 Running pre-commit quality checks..."
 
-# Run linting
 echo "📝 Checking code style..."
-yarn lint
+pnpm lint
 
-# Check build
 echo "🏗️ Verifying build..."
-yarn build
+pnpm build
 
 echo "✅ Pre-commit checks passed!"
-echo "💡 Run 'yarn test:all' and 'yarn test:coverage' manually before pushing"
+echo "💡 Run 'pnpm test:all' and 'pnpm test:coverage' manually before pushing"

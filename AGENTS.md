@@ -41,10 +41,10 @@ A estratégia de testes é do agente `qa`, não de quem implementa. Dispare esse
 
 ## Testes
 
-- Unidade: `yarn test`. Arquivos `*.spec.ts`.
-- Cobertura: `yarn test:coverage`. O mínimo é 90% de statements, branches, functions e lines. O Jest já aplica esse piso em `coverageThreshold`. Não baixe o piso.
-- Rotas novas ou alteradas: teste de integração em `test/presentation/controllers/<recurso>/*.e2e-spec.ts`, no formato dos specs de controller já existentes. Comando: `yarn test:e2e`.
-- Antes do PR: `yarn test:all` e `yarn test:coverage`.
+- Unidade: `pnpm test`. Arquivos `*.spec.ts`.
+- Cobertura: `pnpm test:coverage`. O mínimo é 90% de statements, branches, functions e lines. O Jest já aplica esse piso em `coverageThreshold`. Não baixe o piso.
+- Rotas novas ou alteradas: teste de integração em `test/presentation/controllers/<recurso>/*.e2e-spec.ts`, no formato dos specs de controller já existentes. Comando: `pnpm test:e2e`.
+- Antes do PR: `pnpm test:all` e `pnpm test:coverage`.
 
 ## Code review
 

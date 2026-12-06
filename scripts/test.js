@@ -6,7 +6,7 @@ const buildDir = path.join(root, '.jest-build');
 const args = process.argv.slice(2);
 const e2e = args.includes('--e2e');
 const watch = args.includes('--watch');
-const jestArgs = args.filter(arg => arg !== '--e2e');
+const jestArgs = args.filter(arg => arg !== '--e2e' && arg !== '--');
 
 const prefix = '<rootDir>/.jest-build';
 const moduleNameMapper = {
