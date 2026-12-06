@@ -8,6 +8,12 @@ export class MonthlySummaryDataDto {
   totalIncome: number;
 
   @ApiProperty({
+    description: 'Recurring income not yet credited in the month',
+    example: 5000.0,
+  })
+  totalPendingIncome: number;
+
+  @ApiProperty({
     description: 'Total paid expenses amount for the month',
     example: 4200.0,
   })

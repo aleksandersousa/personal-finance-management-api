@@ -66,6 +66,7 @@ export class DbGetMonthlySummaryUseCase implements GetMonthlySummaryUseCase {
         month: `${request.year}-${String(request.month).padStart(2, '0')}`,
         summary: {
           totalIncome: currentStats.totalIncome,
+          totalPendingIncome: currentStats.totalPendingIncome,
           totalExpenses: currentStats.totalPaidExpenses,
           totalPaidExpenses: currentStats.totalPaidExpenses,
           totalUnpaidExpenses: currentStats.totalUnpaidExpenses,

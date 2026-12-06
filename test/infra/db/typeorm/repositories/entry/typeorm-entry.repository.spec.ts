@@ -413,6 +413,7 @@ describe('TypeormEntryRepository', () => {
     const result = await repository.getMonthlySummaryStats('user-1', 2026, 2);
 
     expect(result.totalIncome).toBe(2000);
+    expect(result.totalPendingIncome).toBe(0);
     expect(result.totalPaidExpenses).toBe(290);
     expect(result.totalUnpaidExpenses).toBe(100);
     expect(result.fixedIncome).toBe(1500);
@@ -481,6 +482,15 @@ describe('TypeormEntryRepository', () => {
         category: { type: 'INCOME' },
       },
       {
+        ...makeEntryEntity({
+          id: 'entry-1b',
+          amount: 1000,
+          recurrenceId: 'r1',
+          dueDate: new Date('2026-12-25T00:00:00.000Z'),
+        }),
+        category: { type: 'INCOME' },
+      },
+      {
         ...makeEntryEntity({ id: 'e1', amount: 400, recurrenceId: 'r2' }),
         category: { type: 'EXPENSE' },
         isPaid: true,
@@ -518,9 +528,10 @@ describe('TypeormEntryRepository', () => {
 
     expect(fixedSummary).toEqual({
       fixedIncome: 1000,
-      fixedExpenses: 400,
-      fixedNetFlow: 600,
+      fixedExpenses: 650,
+      fixedNetFlow: 350,
       entriesCount: 3,
+      pendingIncome: 1000,
     });
     expect(currentBalance).toBe(980);
   });

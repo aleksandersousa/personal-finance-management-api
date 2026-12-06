@@ -7,6 +7,7 @@ export interface GetMonthlySummaryRequest {
 
 export interface MonthlySummaryData {
   totalIncome: number;
+  totalPendingIncome: number;
   totalExpenses: number;
   totalPaidExpenses: number;
   totalUnpaidExpenses: number;

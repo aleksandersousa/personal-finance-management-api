@@ -16,7 +16,10 @@ interface MonthlyProjectionRow {
   cumulativeBalance: number;
   confidence: 'high' | 'medium' | 'low';
 }
-import { EntryRepository } from '@/data/protocols/repositories/entry-repository';
+import {
+  EntryRepository,
+  FixedEntriesSummary,
+} from '@/data/protocols/repositories/entry-repository';
 import { Logger } from '@data/protocols/logger';
 import { Metrics } from '@data/protocols/metrics';
 import { ForecastCache } from '@data/protocols/cache';
@@ -142,12 +145,12 @@ export class DbPredictCashFlowUseCase implements PredictCashFlowUseCase {
   }
 
   private generateMonthlyProjections(
-    fixedSummary: any,
+    fixedSummary: FixedEntriesSummary,
     months: number,
     currentBalance: number,
   ): MonthlyProjectionRow[] {
     const projections: MonthlyProjectionRow[] = [];
-    let cumulativeBalance = currentBalance;
+    let cumulativeBalance = currentBalance + (fixedSummary.pendingIncome || 0);
 
     const startDate = new Date();
     startDate.setMonth(startDate.getMonth() + 1); // Next month

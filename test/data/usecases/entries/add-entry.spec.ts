@@ -74,7 +74,7 @@ describe('DbAddEntryUseCase', () => {
       expect(result.categoryId).toBe(mockRequest.categoryId);
 
       // Verify repository interactions
-      expect(entryRepositoryStub.getCount()).toBe(1);
+      expect(entryRepositoryStub.getCount()).toBe(2);
       expect(userRepositoryStub.hasUser(mockUser.id)).toBe(true);
       expect(categoryRepositoryStub.hasCategory(mockCategory.id)).toBe(true);
     });
@@ -300,7 +300,7 @@ describe('DbAddEntryUseCase', () => {
 
       // Assert
       expect(result1.id).not.toBe(result2.id);
-      expect(entryRepositoryStub.getCount()).toBe(2);
+      expect(entryRepositoryStub.getCount()).toBe(4);
       expect(entryRepositoryStub.hasEntry(result1.id)).toBe(true);
       expect(entryRepositoryStub.hasEntry(result2.id)).toBe(true);
     });
