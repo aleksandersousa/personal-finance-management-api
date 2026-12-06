@@ -1,41 +1,38 @@
 FROM node:26-alpine AS deps
 
 RUN apk add --no-cache python3 make g++ \
-  && corepack enable \
-  && corepack prepare yarn@1.22.22 --activate
+  && npm install -g pnpm@12.26.0
 
 WORKDIR /app
 
-COPY package.json yarn.lock ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 
-RUN yarn install --frozen-lockfile
+RUN pnpm install --frozen-lockfile
 
 FROM node:26-alpine AS build
 
-RUN corepack enable \
-  && corepack prepare yarn@1.22.22 --activate
+RUN npm install -g pnpm@12.26.0
 
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-RUN yarn build
+RUN pnpm build
 
 FROM node:26-alpine AS runner
 
 RUN apk add --no-cache python3 make g++ \
-  && corepack enable \
-  && corepack prepare yarn@1.22.22 --activate
+  && npm install -g pnpm@12.26.0
 
 WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=3000
 
-COPY package.json yarn.lock ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 
-RUN yarn install --frozen-lockfile --production
+RUN pnpm install --frozen-lockfile --prod
 
 COPY --from=build /app/dist ./dist
 

@@ -124,11 +124,11 @@ While changing this repository, follow every guideline that applies here: this d
 
 - **Available scripts** (from `package.json`)
 
-  - `yarn test`: run unit tests
-  - `yarn test:watch`: run tests in watch mode
-  - `yarn test:coverage`: run tests with coverage
-  - `yarn test:e2e`: run end-to-end tests
-  - `yarn test:all`: run unit and e2e tests
+  - `pnpm test`: run unit tests
+  - `pnpm test:watch`: run tests in watch mode
+  - `pnpm test:coverage`: run tests with coverage
+  - `pnpm test:e2e`: run end-to-end tests
+  - `pnpm test:all`: run unit and e2e tests
 
 - **CI**
-  - `yarn test:ci` should be used in continuous integration to run the full test suite and coverage
+  - `pnpm test:ci` should be used in continuous integration to run the full test suite and coverage

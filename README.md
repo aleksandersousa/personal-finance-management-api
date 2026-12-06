@@ -53,7 +53,7 @@ src/
 
 - Node.js 26+
 - Docker e Docker Compose
-- npm ou yarn
+- npm ou pnpm
 
 ### 1. Clone o repositório
 
@@ -151,13 +151,13 @@ await this.emailSender.send({
 
 ```bash
 # 1. Execute TODOS os testes
-yarn test              # Testes unitários
-yarn test:e2e          # Testes E2E
-yarn test:coverage     # Verificar 100% coverage
+pnpm test              # Testes unitários
+pnpm test:e2e          # Testes E2E
+pnpm test:coverage     # Verificar 100% coverage
 
 # 2. Verificar build
-yarn build             # Sem erros de compilação
-yarn lint              # Code quality
+pnpm build             # Sem erros de compilação
+pnpm lint              # Code quality
 
 # 3. NUNCA faça commit sem 100% de coverage e todos os testes passando!
 ```
@@ -177,7 +177,7 @@ O projeto utiliza **Husky** para garantir qualidade do código:
 cat HUSKY_SETUP.md
 
 # Setup rápido
-yarn add -D husky lint-staged @commitlint/cli @commitlint/config-conventional
+pnpm add -D husky lint-staged @commitlint/cli @commitlint/config-conventional
 npx husky install
 ```
 
@@ -202,19 +202,19 @@ npx husky install
 
 ```bash
 # Testes unitários
-yarn test
+pnpm test
 
 # Testes E2E
-yarn test:e2e
+pnpm test:e2e
 
 # Todos os testes
-yarn test:all
+pnpm test:all
 
 # Coverage com thresholds
-yarn test:coverage
+pnpm test:coverage
 
 # Verificação completa
-yarn quality:check
+pnpm quality:check
 ```
 
 ## 🔑 Autenticação
@@ -327,8 +327,8 @@ make setup-dev
 
 # Ou manualmente:
 cp env.dev.example .env
-yarn install
-yarn docker:dev:build
+pnpm install
+pnpm docker:dev:build
 ```
 
 #### Produção
@@ -341,7 +341,7 @@ make setup-prod
 # Ou manualmente:
 cp env.prod.example .env
 # Edite as variáveis sensíveis (JWT_SECRET, senhas, etc.)
-yarn docker:prod:build
+pnpm docker:prod:build
 ```
 
 ### Comandos Disponíveis
@@ -363,18 +363,18 @@ make lint                 # Executa linting
 
 ```bash
 # Desenvolvimento
-yarn docker:dev          # Inicia ambiente de desenvolvimento
-yarn docker:dev:build    # Reconstrói e inicia desenvolvimento
-yarn docker:dev:logs     # Mostra logs de desenvolvimento
-yarn docker:dev:down     # Para ambiente de desenvolvimento
-yarn docker:dev:clean    # Limpa completamente ambiente de desenvolvimento
+pnpm docker:dev          # Inicia ambiente de desenvolvimento
+pnpm docker:dev:build    # Reconstrói e inicia desenvolvimento
+pnpm docker:dev:logs     # Mostra logs de desenvolvimento
+pnpm docker:dev:down     # Para ambiente de desenvolvimento
+pnpm docker:dev:clean    # Limpa completamente ambiente de desenvolvimento
 
 # Produção
-yarn docker:prod         # Inicia ambiente de produção
-yarn docker:prod:build   # Reconstrói e inicia produção
-yarn docker:prod:logs    # Mostra logs de produção
-yarn docker:prod:down    # Para ambiente de produção
-yarn docker:prod:clean   # Limpa completamente ambiente de produção
+pnpm docker:prod         # Inicia ambiente de produção
+pnpm docker:prod:build   # Reconstrói e inicia produção
+pnpm docker:prod:logs    # Mostra logs de produção
+pnpm docker:prod:down    # Para ambiente de produção
+pnpm docker:prod:clean   # Limpa completamente ambiente de produção
 ```
 
 ### Estrutura de Arquivos
@@ -407,16 +407,16 @@ Este projeto mantém 100% de cobertura de testes. Para mais informações sobre 
 
 ```bash
 # Executar todos os testes
-yarn test
+pnpm test
 
 # Executar testes com cobertura
-yarn test:cov
+pnpm test:cov
 
 # Executar testes E2E
-yarn test:e2e
+pnpm test:e2e
 
 # Executar testes em modo watch
-yarn test:watch
+pnpm test:watch
 ```
 
 ## 🤝 Contribuição
@@ -431,7 +431,7 @@ yarn test:watch
 
 - Mantenha 100% de cobertura de testes
 - Siga as [Testing Guidelines](requirements/guidelines/testing-requirements.md)
-- Execute `yarn lint` antes de commitar
+- Execute `pnpm lint` antes de commitar
 - Adicione documentação adequada para novas features
 
 ## 📄 Licença

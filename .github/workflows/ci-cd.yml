@@ -52,23 +52,28 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: 📦 Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+
       - name: 🔧 Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'yarn'
+          cache: 'pnpm'
 
       - name: 📦 Install dependencies
-        run: yarn install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: 🎨 Check code formatting
-        run: yarn format:check
+        run: pnpm format:check
 
       - name: 🔍 Run linting
-        run: yarn lint
+        run: pnpm lint
 
       - name: 🛡️ Security audit
-        run: yarn audit --audit-level moderate
+        run: pnpm audit --audit-level moderate
         continue-on-error: true
 
       - name: 📊 Type checking
@@ -100,32 +105,37 @@ jobs:
       - name: 📥 Checkout code
         uses: actions/checkout@v4
 
+      - name: 📦 Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+
       - name: 🔧 Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'yarn'
+          cache: 'pnpm'
 
       - name: 📦 Install dependencies
-        run: yarn install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: 🏗️ Build application
-        run: yarn build
+        run: pnpm build
 
       - name: 🧪 Run unit tests
-        run: yarn test --passWithNoTests
+        run: pnpm test -- --passWithNoTests
         env:
           NODE_ENV: test
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/financial_db_test
 
       - name: 📊 Run test coverage
-        run: yarn test:coverage --passWithNoTests
+        run: pnpm test:coverage -- --passWithNoTests
         env:
           NODE_ENV: test
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/financial_db_test
 
       - name: 🔍 Run E2E tests
-        run: yarn test:e2e --passWithNoTests
+        run: pnpm test:e2e -- --passWithNoTests
         env:
           NODE_ENV: test
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/financial_db_test
@@ -222,4 +232,4 @@ jobs:
             export IMAGE_TAG=${{ github.sha }}
             docker compose -p financial-api -f docker-compose.prod.yml pull
             docker compose -p financial-api -f docker-compose.prod.yml up -d --remove-orphans
-            docker compose -p financial-api -f docker-compose.prod.yml run --rm api yarn migration:run
+            docker compose -p financial-api -f docker-compose.prod.yml run --rm api pnpm migration:run

@@ -48,7 +48,7 @@ services:
       dockerfile: .docker/Dockerfile
     container_name: financial-worker
     restart: unless-stopped
-    command: ["yarn", "worker:dev"]
+    command: ["pnpm", "worker:dev"]
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       DATABASE_URL: "postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@db:5432/${DB_NAME:-financial_db}?sslmode=disable"
