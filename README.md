@@ -51,7 +51,7 @@ src/
 
 ### Pré-requisitos
 
-- Node.js 20+
+- Node.js 26+
 - Docker e Docker Compose
 - npm ou yarn
 

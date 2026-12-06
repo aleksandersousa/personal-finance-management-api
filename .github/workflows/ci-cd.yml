@@ -35,7 +35,7 @@ permissions:
   actions: read
 
 env:
-  NODE_VERSION: '22'
+  NODE_VERSION: '26'
   REGISTRY: ghcr.io
   IMAGE_NAME: personal-financial-management-api
 
