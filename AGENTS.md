@@ -8,12 +8,13 @@
 
 ## Qualquer alteração
 
-Esta regra vale para qualquer alteração neste repositório e no frontend: código, teste, configuração, documentação e diretrizes.
+Esta regra vale para qualquer alteração neste repositório: código, teste, configuração, documentação e diretrizes.
 
-- A alteração só começa depois de um plano aprovado. Entre em plan mode (`/plan`) e use a skill `writing-plans` do Superpowers. O plano fica em `docs/superpowers/plans/`. Não edite mais nada enquanto o plano não for aprovado.
+- Atualizar `main` e criar a branch vêm antes do plano. Escrever o arquivo do plano é a etapa de planejamento.
+- O plano fica em `docs/superpowers/plans/` deste repositório. Entre em plan mode (`/plan`) e use a skill `writing-plans` do Superpowers. Pare até o usuário aprovar. Fora da branch e desse arquivo, nada é editado enquanto o plano não for aprovado.
 - O plano inclui a estratégia produzida pelo agente `qa` (skill `qa-strategy`). Sem essa estratégia, o plano não está pronto para aprovação.
-- Durante a alteração, siga todas as diretrizes aplicáveis: este `AGENTS.md`, `docs/testing-guidelines.md` e as skills citadas aqui. Uma diretriz não dispensa as outras.
-- Se a mudança também tocar o frontend, siga da mesma forma o `AGENTS.md` e o `docs/testing-guidelines.md` de lá. Cada repositório tem o próprio plano, a própria branch e o próprio PR.
+- Durante a alteração, siga todas as diretrizes deste repositório: este `AGENTS.md`, `docs/testing-guidelines.md` e as skills citadas nesses arquivos. Uma diretriz não dispensa as outras.
+- Se a mudança também tocar o frontend, siga o `AGENTS.md` e o `docs/testing-guidelines.md` de lá. Cada repositório tem o próprio plano, a própria branch e o próprio PR.
 
 ## Fluxo
 
@@ -21,7 +22,7 @@ Siga esta ordem em qualquer alteração. Uma etapa só começa quando a anterior
 
 1. Atualize `main` e crie a branch com a skill `git-flow`.
 2. Escreva o plano e pare até o usuário aprovar. O plano inclui a estratégia do agente `qa`.
-3. Implemente com a skill `test-driven-development` do plugin Superpowers.
+3. Se a alteração mexe em código de produção ou de teste, implemente com a skill `test-driven-development` do plugin Superpowers.
 4. Rode a verificação da seção Testes.
 5. Peça code review com a skill `requesting-code-review` do Superpowers.
 6. Faça os commits e abra o PR para `main` com a skill `git-flow`.
@@ -30,7 +31,9 @@ Se o usuário pedir explicitamente para pular uma etapa, pule só essa etapa. Se
 
 ## TDD
 
-Toda alteração segue a skill `test-driven-development` do Superpowers: teste que falha, falha observada, código mínimo, suíte verde. Código de produção escrito antes do teste que falha é apagado e refeito a partir do teste.
+Código de produção e de teste segue a skill `test-driven-development` do Superpowers: teste que falha, falha observada, código mínimo, suíte verde. Código de produção escrito antes do teste que falha é apagado e refeito a partir do teste.
+
+Documentação, configuração e diretrizes seguem o plano e as demais regras. Elas não começam por um teste que falha.
 
 ## QA
 
