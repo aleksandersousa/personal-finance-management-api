@@ -6,9 +6,18 @@
 - Se o arquivo não for encontrado pelo CodeGraph, execute `codegraph index` na raiz do projeto para reconstruir o índice do zero e tente novamente.
 - Somente se, mesmo após reconstruir o índice, o arquivo continuar não encontrado, pesquise e leia o arquivo normalmente.
 
-## Fluxo de uma feature
+## Qualquer alteração
 
-Siga esta ordem. Uma etapa só começa quando a anterior terminou.
+Esta regra vale para qualquer alteração neste repositório e no frontend: código, teste, configuração, documentação e diretrizes.
+
+- A alteração só começa depois de um plano aprovado. Entre em plan mode (`/plan`) e use a skill `writing-plans` do Superpowers. O plano fica em `docs/superpowers/plans/`. Não edite mais nada enquanto o plano não for aprovado.
+- O plano inclui a estratégia produzida pelo agente `qa` (skill `qa-strategy`). Sem essa estratégia, o plano não está pronto para aprovação.
+- Durante a alteração, siga todas as diretrizes aplicáveis: este `AGENTS.md`, `docs/testing-guidelines.md` e as skills citadas aqui. Uma diretriz não dispensa as outras.
+- Se a mudança também tocar o frontend, siga da mesma forma o `AGENTS.md` e o `docs/testing-guidelines.md` de lá. Cada repositório tem o próprio plano, a própria branch e o próprio PR.
+
+## Fluxo
+
+Siga esta ordem em qualquer alteração. Uma etapa só começa quando a anterior terminou.
 
 1. Atualize `main` e crie a branch com a skill `git-flow`.
 2. Escreva o plano e pare até o usuário aprovar. O plano inclui a estratégia do agente `qa`.
@@ -17,17 +26,11 @@ Siga esta ordem. Uma etapa só começa quando a anterior terminou.
 5. Peça code review com a skill `requesting-code-review` do Superpowers.
 6. Faça os commits e abra o PR para `main` com a skill `git-flow`.
 
-Se o usuário pedir explicitamente para pular uma etapa, pule só essa etapa.
-
-## Plano
-
-Antes de criar ou editar código de produção ou de teste, entre em plan mode (`/plan`) e use a skill `writing-plans` do Superpowers. O plano fica em `docs/superpowers/plans/`. Não edite mais nada enquanto o plano não for aprovado.
-
-O plano inclui a estratégia produzida pelo agente `qa` (skill `qa-strategy`). Sem essa estratégia, o plano não está pronto para aprovação.
+Se o usuário pedir explicitamente para pular uma etapa, pule só essa etapa. Sem esse pedido, o fluxo inteiro e as demais diretrizes continuam obrigatórios.
 
 ## TDD
 
-Toda feature e todo bugfix seguem a skill `test-driven-development` do Superpowers: teste que falha, falha observada, código mínimo, suíte verde. Código de produção escrito antes do teste que falha é apagado e refeito a partir do teste.
+Toda alteração segue a skill `test-driven-development` do Superpowers: teste que falha, falha observada, código mínimo, suíte verde. Código de produção escrito antes do teste que falha é apagado e refeito a partir do teste.
 
 ## QA
 
