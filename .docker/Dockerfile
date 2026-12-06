@@ -1,5 +1,5 @@
 # Dockerfile para desenvolvimento
-FROM node:20-alpine
+FROM node:26-alpine
 
 # Instalar dependências necessárias
 RUN apk add --no-cache python3 make g++
