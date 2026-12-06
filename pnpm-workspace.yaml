@@ -1,3 +1,4 @@
+nodeLinker: hoisted
 allowBuilds:
   '@nestjs/core': true
   '@scarf/scarf': true
