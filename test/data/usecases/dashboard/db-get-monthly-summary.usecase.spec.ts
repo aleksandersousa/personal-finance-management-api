@@ -90,6 +90,7 @@ describe('DbGetMonthlySummaryUseCase', () => {
 
     const mockSummaryStats = {
       totalIncome: 6800,
+      totalPendingIncome: 0,
       totalExpenses: 4200,
       totalPaidExpenses: 4200,
       totalUnpaidExpenses: 500,
@@ -173,6 +174,7 @@ describe('DbGetMonthlySummaryUseCase', () => {
 
     const mockPreviousMonthStats = {
       totalIncome: 6600,
+      totalPendingIncome: 0,
       totalExpenses: 4350,
       totalPaidExpenses: 4350,
       totalUnpaidExpenses: 400,
@@ -220,6 +222,7 @@ describe('DbGetMonthlySummaryUseCase', () => {
       expect(result.month).toBe('2024-01');
       expect(result.summary).toEqual({
         totalIncome: 6800,
+        totalPendingIncome: 0,
         totalExpenses: 4200,
         balance: 2600,
         fixedIncome: 5000,

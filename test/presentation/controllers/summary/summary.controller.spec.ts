@@ -70,6 +70,7 @@ describe('SummaryController', () => {
       month: '2024-01',
       summary: {
         totalIncome: 6800,
+        totalPendingIncome: 0,
         totalExpenses: 4200,
         totalPaidExpenses: 4200,
         totalUnpaidExpenses: 500,

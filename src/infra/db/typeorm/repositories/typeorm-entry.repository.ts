@@ -22,6 +22,11 @@ import {
 import { EntryModel } from '@domain/models/entry.model';
 import { StatementStatus } from '@domain/models/statement.model';
 import { formatCreditCardBillName } from '@domain/credit-card-cycle';
+import {
+  isIncomeCredited,
+  latestByRecurrence,
+  pendingRecurringIncomeAmount,
+} from '@domain/recurrence';
 import { EntryEntity } from '../entities/entry.entity';
 import { PaymentEntity } from '../entities/payment.entity';
 import { RecurrenceEntity } from '../entities/recurrence.entity';
@@ -172,7 +177,14 @@ export class TypeormEntryRepository implements EntryRepository {
     let totalExpenses = 0;
     entries.forEach(entry => {
       const value = Number(entry.amount);
-      if (entry.category?.type === 'INCOME') {
+      if (
+        entry.category?.type === 'INCOME' &&
+        isIncomeCredited({
+          recurrenceId: entry.recurrenceId,
+          dueDate: entry.dueDate,
+          category: entry.category,
+        })
+      ) {
         totalIncome += value;
       } else if (entry.category?.type === 'EXPENSE' && isEntityPaid(entry)) {
         totalExpenses += value;
@@ -236,6 +248,7 @@ export class TypeormEntryRepository implements EntryRepository {
   ): Promise<MonthlySummaryStats> {
     const entries = await this.findByUserIdAndMonth(userId, year, month);
     let totalIncome = 0;
+    let totalPendingIncome = 0;
     let totalPaidExpenses = 0;
     let fixedIncome = 0;
     let dynamicIncome = 0;
@@ -251,8 +264,12 @@ export class TypeormEntryRepository implements EntryRepository {
       const isPaid = entry.isPaid;
       const entryType = entry.category?.type;
       if (entryType === 'INCOME') {
-        totalIncome += entry.amount;
         incomeEntries += 1;
+        if (!isIncomeCredited(entry)) {
+          totalPendingIncome += entry.amount;
+          return;
+        }
+        totalIncome += entry.amount;
         if (isFixed) {
           fixedIncome += entry.amount;
         } else {
@@ -279,6 +296,7 @@ export class TypeormEntryRepository implements EntryRepository {
 
     return {
       totalIncome,
+      totalPendingIncome,
       totalExpenses: totalPaidExpenses,
       totalPaidExpenses,
       totalUnpaidExpenses: fixedUnpaidExpenses + dynamicUnpaidExpenses,
@@ -322,7 +340,11 @@ export class TypeormEntryRepository implements EntryRepository {
       const item = grouped.get(key)!;
       item.count += 1;
       if (type === 'INCOME') {
-        item.total += entry.amount;
+        if (isIncomeCredited(entry)) {
+          item.total += entry.amount;
+        } else {
+          item.unpaidAmount += entry.amount;
+        }
       } else if (entry.isPaid) {
         item.total += entry.amount;
       } else {
@@ -341,25 +363,31 @@ export class TypeormEntryRepository implements EntryRepository {
 
   async getFixedEntriesSummary(userId: string): Promise<FixedEntriesSummary> {
     const entries = await this.findByUserId(userId);
-    const fixed = entries.filter(entry => !!entry.recurrenceId);
-    const fixedIncome = fixed
-      .filter(entry => entry.category?.type === 'INCOME')
-      .reduce((sum, entry) => sum + entry.amount, 0);
-    const fixedExpenses = fixed
-      .filter(entry => entry.category?.type === 'EXPENSE' && entry.isPaid)
-      .reduce((sum, entry) => sum + entry.amount, 0);
+    const latest = latestByRecurrence(
+      entries.filter(entry => !!entry.recurrenceId),
+    );
+    let fixedIncome = 0;
+    let fixedExpenses = 0;
+    for (const entry of latest) {
+      if (entry.category?.type === 'INCOME') {
+        fixedIncome += entry.amount;
+      } else if (entry.category?.type === 'EXPENSE') {
+        fixedExpenses += entry.amount;
+      }
+    }
     return {
       fixedIncome,
       fixedExpenses,
       fixedNetFlow: fixedIncome - fixedExpenses,
-      entriesCount: fixed.length,
+      entriesCount: latest.length,
+      pendingIncome: pendingRecurringIncomeAmount(entries),
     };
   }
 
   async getCurrentBalance(userId: string): Promise<number> {
     const entries = await this.findByUserId(userId);
     const totalIncome = entries
-      .filter(entry => entry.category?.type === 'INCOME')
+      .filter(entry => isIncomeCredited(entry))
       .reduce((sum, entry) => sum + entry.amount, 0);
     const totalExpenses = entries
       .filter(entry => entry.category?.type === 'EXPENSE' && entry.isPaid)
@@ -395,7 +423,7 @@ export class TypeormEntryRepository implements EntryRepository {
     const entries = await this.findByUserId(userId);
     const accumulated = entries.filter(entry => entry.dueDate <= endDate);
     const totalAccumulatedIncome = accumulated
-      .filter(entry => entry.category?.type === 'INCOME')
+      .filter(entry => isIncomeCredited(entry))
       .reduce((sum, entry) => sum + entry.amount, 0);
     const totalAccumulatedPaidExpenses = accumulated
       .filter(entry => entry.category?.type === 'EXPENSE' && entry.isPaid)

@@ -3,6 +3,8 @@ import {
   AddEntryUseCase,
 } from '@domain/usecases/add-entry.usecase';
 import { EntryModel } from '@domain/models/entry.model';
+import { UserModel } from '@domain/models/user.model';
+import { shiftDateToMonth } from '@domain/recurrence';
 import { EntryRepository } from '../protocols/repositories/entry-repository';
 import { UserRepository } from '../protocols/repositories/user-repository';
 import { CategoryRepository } from '../protocols/repositories/category-repository';
@@ -104,25 +106,94 @@ export class DbAddEntryUseCase implements AddEntryUseCase {
       statementId,
     });
 
-    if (
-      categoryType === 'EXPENSE' &&
-      !statementId &&
-      this.createNotificationUseCase &&
-      user.notificationEnabled !== false
-    ) {
-      try {
-        await this.createNotificationUseCase.execute({
-          entryId: entry.id,
-          userId: entry.userId,
-          entry,
-          user,
-        });
-      } catch (error) {
-        // Log error but don't fail entry creation if notification fails
-        console.error('Failed to create notification for entry:', error);
-      }
+    if (categoryType === 'EXPENSE' && !statementId) {
+      await this.scheduleExpenseNotification(entry, user);
+    }
+
+    if (entry.recurrenceId) {
+      await this.createCurrentMonthOccurrence(entry, categoryType, user);
     }
 
     return entry;
+  }
+
+  private async createCurrentMonthOccurrence(
+    source: EntryModel,
+    categoryType: 'INCOME' | 'EXPENSE' | null,
+    user: UserModel,
+  ): Promise<void> {
+    if (!source.recurrenceId) {
+      return;
+    }
+
+    const now = new Date();
+    const sourceMonthStart = new Date(
+      source.issueDate.getFullYear(),
+      source.issueDate.getMonth(),
+      1,
+    );
+    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    if (sourceMonthStart.getTime() >= currentMonthStart.getTime()) {
+      return;
+    }
+
+    const issueDate = shiftDateToMonth(
+      source.issueDate,
+      now.getFullYear(),
+      now.getMonth(),
+    );
+    const dueDate = shiftDateToMonth(
+      source.dueDate,
+      now.getFullYear(),
+      now.getMonth(),
+    );
+
+    const alreadyExists = await this.entryRepository.existsMonthlyMirroredEntry(
+      {
+        userId: source.userId,
+        recurrenceId: source.recurrenceId,
+        issueDate,
+        amount: source.amount,
+        description: source.description,
+      },
+    );
+    if (alreadyExists) {
+      return;
+    }
+
+    const mirrored = await this.entryRepository.create({
+      userId: source.userId,
+      description: source.description,
+      amount: source.amount,
+      issueDate,
+      dueDate,
+      recurrenceId: source.recurrenceId,
+      categoryId: source.categoryId,
+      statementId: null,
+    });
+
+    if (categoryType === 'EXPENSE') {
+      await this.scheduleExpenseNotification(mirrored, user);
+    }
+  }
+
+  private async scheduleExpenseNotification(
+    entry: EntryModel,
+    user: UserModel,
+  ): Promise<void> {
+    if (!this.createNotificationUseCase || user.notificationEnabled === false) {
+      return;
+    }
+
+    try {
+      await this.createNotificationUseCase.execute({
+        entryId: entry.id,
+        userId: entry.userId,
+        entry,
+        user,
+      });
+    } catch (error) {
+      console.error('Failed to create notification for entry:', error);
+    }
   }
 }

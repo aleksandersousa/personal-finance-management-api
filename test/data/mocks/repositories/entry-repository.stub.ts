@@ -16,6 +16,10 @@ import {
 } from '@/data/protocols/repositories/entry-repository';
 import { IdGenerator } from '@data/protocols/id-generator';
 import { EntryModel } from '@domain/models/entry.model';
+import {
+  latestByRecurrence,
+  pendingRecurringIncomeAmount,
+} from '@domain/recurrence';
 
 export class EntryRepositoryStub implements EntryRepository {
   private entries: Map<string, EntryModel> = new Map();
@@ -117,6 +121,7 @@ export class EntryRepositoryStub implements EntryRepository {
   async getMonthlySummaryStats(): Promise<MonthlySummaryStats> {
     return {
       totalIncome: 0,
+      totalPendingIncome: 0,
       totalExpenses: 0,
       totalPaidExpenses: 0,
       totalUnpaidExpenses: 0,
@@ -149,23 +154,23 @@ export class EntryRepositoryStub implements EntryRepository {
       const legacyIsFixed = Boolean((entry as any).isFixed);
       return legacyIsFixed || Boolean(entry.recurrenceId);
     });
-    const fixedIncome = fixedEntries
-      .filter(entry => {
-        const legacyType = (entry as any).type;
-        return entry.entryType === 'INCOME' || legacyType === 'INCOME';
-      })
+    const latest = latestByRecurrence(fixedEntries);
+    const isIncome = (entry: EntryModel) =>
+      entry.entryType === 'INCOME' || (entry as any).type === 'INCOME';
+    const isExpense = (entry: EntryModel) =>
+      entry.entryType === 'EXPENSE' || (entry as any).type === 'EXPENSE';
+    const fixedIncome = latest
+      .filter(isIncome)
       .reduce((sum, entry) => sum + entry.amount, 0);
-    const fixedExpenses = fixedEntries
-      .filter(entry => {
-        const legacyType = (entry as any).type;
-        return entry.entryType === 'EXPENSE' || legacyType === 'EXPENSE';
-      })
+    const fixedExpenses = latest
+      .filter(isExpense)
       .reduce((sum, entry) => sum + entry.amount, 0);
     return {
       fixedIncome,
       fixedExpenses,
       fixedNetFlow: fixedIncome - fixedExpenses,
-      entriesCount: fixedEntries.length,
+      entriesCount: latest.length,
+      pendingIncome: pendingRecurringIncomeAmount(entries),
     };
   }
 
@@ -254,9 +259,17 @@ export class EntryRepositoryStub implements EntryRepository {
   }
 
   async existsMonthlyMirroredEntry(
-    _query: EntryMonthlyMirrorExistsQuery,
+    query: EntryMonthlyMirrorExistsQuery,
   ): Promise<boolean> {
-    return false;
+    return [...this.entries.values()].some(
+      entry =>
+        entry.userId === query.userId &&
+        entry.recurrenceId === query.recurrenceId &&
+        entry.amount === query.amount &&
+        entry.description === query.description &&
+        new Date(entry.issueDate).getTime() ===
+          new Date(query.issueDate).getTime(),
+    );
   }
 
   async togglePaymentStatus(

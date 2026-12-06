@@ -43,6 +43,7 @@ export interface FindEntriesByMonthResult {
 
 export interface MonthlySummaryStats {
   totalIncome: number;
+  totalPendingIncome: number;
   totalExpenses: number;
   totalPaidExpenses: number;
   totalUnpaidExpenses: number;
@@ -82,6 +83,7 @@ export interface FixedEntriesSummary {
   fixedExpenses: number;
   fixedNetFlow: number;
   entriesCount: number;
+  pendingIncome: number;
 }
 
 export interface MonthYear {

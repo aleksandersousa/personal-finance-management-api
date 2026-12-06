@@ -4,6 +4,7 @@ import {
   NotificationRepository,
   EntryRepository,
 } from '@data/protocols/repositories';
+import { shiftDateToMonth } from '@domain/recurrence';
 
 export interface TokenCleanupOptions {
   tokenType: 'email-verification' | 'password-reset' | 'all';
@@ -147,13 +148,15 @@ export class ScheduledTasksWorker {
           continue;
         }
 
-        const mirroredIssueDate = this.createDateInCurrentMonth(
-          runDate,
+        const mirroredIssueDate = shiftDateToMonth(
           entry.issueDate,
+          runDate.getFullYear(),
+          runDate.getMonth(),
         );
-        const mirroredDueDate = this.createDateInCurrentMonth(
-          runDate,
+        const mirroredDueDate = shiftDateToMonth(
           entry.dueDate,
+          runDate.getFullYear(),
+          runDate.getMonth(),
         );
 
         const alreadyExists =
@@ -195,27 +198,5 @@ export class ScheduledTasksWorker {
         error: error.message,
       };
     }
-  }
-
-  private createDateInCurrentMonth(
-    referenceDate: Date,
-    sourceDate: Date,
-  ): Date {
-    const maxDay = new Date(
-      referenceDate.getFullYear(),
-      referenceDate.getMonth() + 1,
-      0,
-    ).getDate();
-    const day = Math.min(sourceDate.getDate(), maxDay);
-
-    return new Date(
-      referenceDate.getFullYear(),
-      referenceDate.getMonth(),
-      day,
-      sourceDate.getHours(),
-      sourceDate.getMinutes(),
-      sourceDate.getSeconds(),
-      sourceDate.getMilliseconds(),
-    );
   }
 }
