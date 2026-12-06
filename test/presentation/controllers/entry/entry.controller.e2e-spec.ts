@@ -502,4 +502,198 @@ describe('EntryController (e2e)', () => {
       expect(response.status).toBeGreaterThanOrEqual(400);
     });
   });
+
+  describe('DELETE /entries/:id', () => {
+    const entryId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
+    const userId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
+
+    it('should delete an entry', async () => {
+      const deletedAt = new Date('2025-06-01T15:30:00.000Z');
+      mockDeleteEntryUseCase.execute.mockResolvedValue({ deletedAt });
+
+      const response = await request(app.getHttpServer())
+        .delete(`/entries/${entryId}`)
+        .set('Authorization', `Bearer ${authToken}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ deletedAt: deletedAt.toISOString() });
+      expect(mockDeleteEntryUseCase.execute).toHaveBeenCalledWith({
+        userId,
+        entryId,
+      });
+      expect(
+        loggerSpy.getBusinessEvents('entry_api_delete_success'),
+      ).toHaveLength(1);
+      expect(metricsSpy.hasRecordedMetric('financial_transactions_total')).toBe(
+        true,
+      );
+    });
+
+    it('should return 404 when the entry does not exist', async () => {
+      mockDeleteEntryUseCase.execute.mockRejectedValue(
+        new Error('Entry not found'),
+      );
+
+      const response = await request(app.getHttpServer())
+        .delete(`/entries/${entryId}`)
+        .set('Authorization', `Bearer ${authToken}`);
+
+      expect(response.status).toBe(404);
+      expect(response.body.message).toBe('Entry not found');
+    });
+
+    it('should return 400 when the use case rejects a client error', async () => {
+      mockDeleteEntryUseCase.execute.mockRejectedValue(
+        new Error('Entry ID is invalid'),
+      );
+
+      const response = await request(app.getHttpServer())
+        .delete(`/entries/${entryId}`)
+        .set('Authorization', `Bearer ${authToken}`);
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe('Entry ID is invalid');
+    });
+
+    it('should return 400 when delete fails for an unknown reason', async () => {
+      mockDeleteEntryUseCase.execute.mockRejectedValue(
+        new Error('database down'),
+      );
+
+      const response = await request(app.getHttpServer())
+        .delete(`/entries/${entryId}`)
+        .set('Authorization', `Bearer ${authToken}`);
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe('Failed to delete entry');
+    });
+  });
+
+  describe('PATCH /entries/:id/payment-status', () => {
+    const entryId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
+    const userId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
+
+    it('should update the payment status', async () => {
+      const paidAt = new Date('2026-04-21T10:00:00.000Z');
+      mockToggleEntryPaymentStatusUseCase.execute.mockResolvedValue({
+        entryId,
+        isPaid: true,
+        paidAt,
+      });
+
+      const response = await request(app.getHttpServer())
+        .patch(`/entries/${entryId}/payment-status`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ isPaid: true });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        entryId,
+        isPaid: true,
+        paidAt: paidAt.toISOString(),
+      });
+      expect(mockToggleEntryPaymentStatusUseCase.execute).toHaveBeenCalledWith({
+        userId,
+        entryId,
+        isPaid: true,
+      });
+    });
+
+    it('should return 400 when isPaid is missing', async () => {
+      const response = await request(app.getHttpServer())
+        .patch(`/entries/${entryId}/payment-status`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({});
+
+      expect(response.status).toBe(400);
+      expect(
+        mockToggleEntryPaymentStatusUseCase.execute,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('should return 400 when the entry is not found', async () => {
+      mockToggleEntryPaymentStatusUseCase.execute.mockRejectedValue(
+        new Error('Entry not found'),
+      );
+
+      const response = await request(app.getHttpServer())
+        .patch(`/entries/${entryId}/payment-status`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ isPaid: false });
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe('Entry not found');
+    });
+
+    it('should return 400 when payment update fails', async () => {
+      mockToggleEntryPaymentStatusUseCase.execute.mockRejectedValue(
+        new Error('database down'),
+      );
+
+      const response = await request(app.getHttpServer())
+        .patch(`/entries/${entryId}/payment-status`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ isPaid: true });
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe('Failed to update payment status');
+    });
+  });
+
+  describe('GET /entries/months-years', () => {
+    const userId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
+
+    it('should return distinct months and years', async () => {
+      mockLoadEntriesMonthsYearsUseCase.execute.mockResolvedValue({
+        monthsYears: [
+          { year: 2024, month: 2 },
+          { year: 2024, month: 1 },
+        ],
+      });
+
+      const response = await request(app.getHttpServer())
+        .get('/entries/months-years')
+        .set('Authorization', `Bearer ${authToken}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        monthsYears: [
+          { year: 2024, month: 2 },
+          { year: 2024, month: 1 },
+        ],
+      });
+      expect(mockLoadEntriesMonthsYearsUseCase.execute).toHaveBeenCalledWith({
+        userId,
+      });
+      expect(
+        metricsSpy.hasRecordedHttpRequest('GET', '/entries/months-years', 200),
+      ).toBe(true);
+    });
+
+    it('should return 400 when the use case rejects a client error', async () => {
+      mockLoadEntriesMonthsYearsUseCase.execute.mockRejectedValue(
+        new Error('User ID is required'),
+      );
+
+      const response = await request(app.getHttpServer())
+        .get('/entries/months-years')
+        .set('Authorization', `Bearer ${authToken}`);
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe('User ID is required');
+    });
+
+    it('should return 400 when months and years cannot be loaded', async () => {
+      mockLoadEntriesMonthsYearsUseCase.execute.mockRejectedValue(
+        new Error('database down'),
+      );
+
+      const response = await request(app.getHttpServer())
+        .get('/entries/months-years')
+        .set('Authorization', `Bearer ${authToken}`);
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe('Failed to retrieve months and years');
+    });
+  });
 });

@@ -30,4 +30,48 @@ describe('SqlAgentController', () => {
     });
     expect(res).toEqual({ sql: 'SELECT 1', rows: [{ x: 1 }], answer: 'ok' });
   });
+
+  it('should return the use case error as a bad request', async () => {
+    const orchestrate = {
+      execute: jest.fn().mockRejectedValue(new Error('Pergunta inválida')),
+    };
+    const moduleRef = await Test.createTestingModule({
+      controllers: [SqlAgentController],
+      providers: [
+        { provide: 'OrchestrateSqlAnswerUseCase', useValue: orchestrate },
+      ],
+    }).compile();
+    const controller = moduleRef.get(SqlAgentController);
+
+    await expect(
+      controller.ask(
+        { question: 'quanto gastei?' } as any,
+        {
+          id: 'user-1',
+        } as any,
+      ),
+    ).rejects.toThrow('Pergunta inválida');
+  });
+
+  it('should return a fallback message when the error has no message', async () => {
+    const orchestrate = {
+      execute: jest.fn().mockRejectedValue({}),
+    };
+    const moduleRef = await Test.createTestingModule({
+      controllers: [SqlAgentController],
+      providers: [
+        { provide: 'OrchestrateSqlAnswerUseCase', useValue: orchestrate },
+      ],
+    }).compile();
+    const controller = moduleRef.get(SqlAgentController);
+
+    await expect(
+      controller.ask(
+        { question: 'quanto gastei?' } as any,
+        {
+          id: 'user-1',
+        } as any,
+      ),
+    ).rejects.toThrow('Falha ao processar a pergunta');
+  });
 });

@@ -80,6 +80,17 @@ describe('HealthController', () => {
 
       expect(result).toHaveProperty('status', 'error');
       expect(result).toHaveProperty('database', 'disconnected');
+    });
+
+    it('should mark the http response as unavailable when the database is down', async () => {
+      mockDataSource.query.mockRejectedValueOnce(new Error('db down'));
+      const res = { status: jest.fn() };
+
+      const result = await controller.health(res as any);
+
+      expect(res.status).toHaveBeenCalledWith(503);
+      expect(result.status).toBe('error');
+      expect(result.database).toBe('disconnected');
       expect(result).toHaveProperty('uptime');
       expect(result).toHaveProperty('timestamp');
       expect(result).toHaveProperty('version');

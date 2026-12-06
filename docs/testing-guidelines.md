@@ -2,6 +2,10 @@
 
 This document describes how to structure and write tests for the API, aligned with the existing Clean Architecture.
 
+Any change in this repository requires an approved plan before the first edit of code, tests, configuration, or documentation other than the plan itself. Updating `main`, creating the branch, and writing the plan come first. Do not edit anything else until that plan is approved.
+
+While changing this repository, follow every guideline that applies here: this document, `AGENTS.md`, and the skills those files name. A change that also touches the frontend follows that repository's guidelines as well, with its own plan, branch, and pull request. One guideline does not waive the others. Production and test code follow test-driven development. Documentation, configuration, and guideline edits do not start from a failing test.
+
 - **Goals**
   - High confidence in core business rules
   - Fast and reliable feedback in CI
