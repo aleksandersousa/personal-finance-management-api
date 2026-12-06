@@ -2,7 +2,9 @@
 FROM node:26-alpine
 
 # Instalar dependências necessárias
-RUN apk add --no-cache python3 make g++
+RUN apk add --no-cache python3 make g++ \
+  && corepack enable \
+  && corepack prepare yarn@1.22.22 --activate
 
 WORKDIR /app
 
