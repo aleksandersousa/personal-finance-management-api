@@ -295,5 +295,103 @@ describe('DbUpdateEntryUseCase', () => {
         'Database connection failed',
       );
     });
+
+    it('copies description to every installment in the group', async () => {
+      const user = MockUserFactory.create({ id: 'user-123' });
+      const category = MockCategoryFactory.create({ id: 'category-123' });
+      const groupId = 'group-1';
+      const first = MockEntryFactory.create({
+        id: 'inst-1',
+        userId: user.id,
+        amount: 33,
+        installmentGroupId: groupId,
+        installmentNumber: 1,
+        installmentCount: 3,
+        isPaid: false,
+        categoryId: category.id,
+      });
+      const second = MockEntryFactory.create({
+        id: 'inst-2',
+        userId: user.id,
+        amount: 33,
+        installmentGroupId: groupId,
+        installmentNumber: 2,
+        installmentCount: 3,
+        isPaid: false,
+        categoryId: category.id,
+      });
+      const third = MockEntryFactory.create({
+        id: 'inst-3',
+        userId: user.id,
+        amount: 34,
+        installmentGroupId: groupId,
+        installmentNumber: 3,
+        installmentCount: 3,
+        isPaid: false,
+        categoryId: category.id,
+      });
+      entryRepositoryStub.seed([first, second, third]);
+      userRepositoryStub.seed([user]);
+      categoryRepositoryStub.seed([category], user.id);
+
+      await useCase.execute(
+        MockEntryFactory.createUpdateRequest({
+          id: first.id,
+          userId: user.id,
+          categoryId: category.id,
+          description: 'Notebook atualizado',
+          amount: 100,
+          installmentCount: 3,
+        }),
+      );
+
+      const group = await entryRepositoryStub.findByInstallmentGroupId(groupId);
+      expect(
+        group.every(entry => entry.description === 'Notebook atualizado'),
+      ).toBe(true);
+    });
+
+    it('rejects changing installment totals after a statement is paid', async () => {
+      const user = MockUserFactory.create({ id: 'user-123' });
+      const category = MockCategoryFactory.create({ id: 'category-123' });
+      const groupId = 'group-1';
+      const first = MockEntryFactory.create({
+        id: 'inst-1',
+        userId: user.id,
+        amount: 33,
+        installmentGroupId: groupId,
+        installmentNumber: 1,
+        installmentCount: 3,
+        isPaid: true,
+        categoryId: category.id,
+      });
+      const second = MockEntryFactory.create({
+        id: 'inst-2',
+        userId: user.id,
+        amount: 67,
+        installmentGroupId: groupId,
+        installmentNumber: 2,
+        installmentCount: 3,
+        isPaid: false,
+        categoryId: category.id,
+      });
+      entryRepositoryStub.seed([first, second]);
+      userRepositoryStub.seed([user]);
+      categoryRepositoryStub.seed([category], user.id);
+
+      await expect(
+        useCase.execute(
+          MockEntryFactory.createUpdateRequest({
+            id: first.id,
+            userId: user.id,
+            categoryId: category.id,
+            amount: 200,
+            installmentCount: 3,
+          }),
+        ),
+      ).rejects.toThrow(
+        'Cannot change installment amount after a statement is paid',
+      );
+    });
   });
 });

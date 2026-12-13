@@ -11,6 +11,8 @@ import { CategoryRepository } from '../protocols/repositories/category-repositor
 import { AccountRepository } from '../protocols/repositories/account-repository';
 import { StatementRepository } from '../protocols/repositories/statement-repository';
 import { CreateNotificationUseCase } from '@domain/usecases/create-notification.usecase';
+import { randomUUID } from 'node:crypto';
+import { splitInstallmentAmounts } from '@domain/installment-amounts';
 import { assignCreditCardStatement } from '../services/assign-credit-card-statement';
 
 export class DbAddEntryUseCase implements AddEntryUseCase {
@@ -73,6 +75,19 @@ export class DbAddEntryUseCase implements AddEntryUseCase {
       }
     }
 
+    const installmentCount = request.installmentCount ?? 1;
+    if (
+      installmentCount !== 1 &&
+      (!Number.isInteger(installmentCount) ||
+        installmentCount < 1 ||
+        installmentCount > 36)
+    ) {
+      throw new Error('Installment count must be between 1 and 36');
+    }
+    if (installmentCount > 1 && !request.accountId) {
+      throw new Error('Installments require a credit card account');
+    }
+
     let statementId: string | null = null;
     if (request.accountId) {
       if (!this.accountRepository || !this.statementRepository) {
@@ -84,6 +99,47 @@ export class DbAddEntryUseCase implements AddEntryUseCase {
       if (categoryType !== 'EXPENSE') {
         throw new Error('Credit card purchases must be expenses');
       }
+
+      if (installmentCount > 1) {
+        const amounts = splitInstallmentAmounts(
+          request.amount,
+          installmentCount,
+        );
+        const groupId = randomUUID();
+        let firstEntry: EntryModel | null = null;
+        for (let index = 0; index < installmentCount; index++) {
+          const purchaseDate = shiftDateToMonth(
+            issueDate,
+            issueDate.getFullYear(),
+            issueDate.getMonth() + index,
+          );
+          const assigned = await assignCreditCardStatement(
+            this.accountRepository,
+            this.statementRepository,
+            request.userId,
+            request.accountId,
+            purchaseDate,
+          );
+          const created = await this.entryRepository.create({
+            userId: request.userId,
+            description: request.description.trim(),
+            amount: amounts[index],
+            issueDate: request.issueDate,
+            dueDate: new Date(assigned.dueDate),
+            recurrenceId: null,
+            categoryId: request.categoryId,
+            statementId: assigned.statementId,
+            installmentGroupId: groupId,
+            installmentNumber: index + 1,
+            installmentCount,
+          });
+          if (!firstEntry) {
+            firstEntry = created;
+          }
+        }
+        return firstEntry as EntryModel;
+      }
+
       const assigned = await assignCreditCardStatement(
         this.accountRepository,
         this.statementRepository,

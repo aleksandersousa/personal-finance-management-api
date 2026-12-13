@@ -148,5 +148,46 @@ describe('DbDeleteEntryUseCase', () => {
         }),
       ).rejects.toThrow('User ID is required');
     });
+
+    it('deletes only unpaid installments in a group', async () => {
+      const paid = MockEntryFactory.create({
+        id: 'inst-1',
+        userId: 'user-123',
+        installmentGroupId: 'group-1',
+        installmentNumber: 1,
+        installmentCount: 2,
+        isPaid: true,
+      });
+      const open = MockEntryFactory.create({
+        id: 'inst-2',
+        userId: 'user-123',
+        installmentGroupId: 'group-1',
+        installmentNumber: 2,
+        installmentCount: 2,
+        isPaid: false,
+      });
+      repositoryStub.seed([paid, open]);
+
+      await useCase.execute({ entryId: 'inst-2', userId: 'user-123' });
+
+      expect(repositoryStub.hasEntry('inst-1')).toBe(true);
+      expect(repositoryStub.hasEntry('inst-2')).toBe(false);
+    });
+
+    it('rejects deleting a fully paid installment group', async () => {
+      const paid = MockEntryFactory.create({
+        id: 'inst-1',
+        userId: 'user-123',
+        installmentGroupId: 'group-1',
+        installmentNumber: 1,
+        installmentCount: 1,
+        isPaid: true,
+      });
+      repositoryStub.seed([paid]);
+
+      await expect(
+        useCase.execute({ entryId: 'inst-1', userId: 'user-123' }),
+      ).rejects.toThrow('Cannot delete a paid installment group');
+    });
   });
 });

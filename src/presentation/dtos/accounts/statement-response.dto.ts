@@ -22,6 +22,15 @@ export class StatementPurchaseDto {
 
   @ApiProperty({ nullable: true })
   categoryColor: string | null;
+
+  @ApiProperty({ nullable: true, required: false })
+  installmentNumber?: number | null;
+
+  @ApiProperty({ nullable: true, required: false })
+  installmentCount?: number | null;
+
+  @ApiProperty({ required: false })
+  isPaid?: boolean;
 }
 
 export class StatementResponseDto {

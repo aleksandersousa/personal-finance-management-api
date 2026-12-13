@@ -34,6 +34,15 @@ export class EntryEntity {
   @Column({ name: 'id_statement', type: 'uuid', nullable: true })
   statementId: string | null;
 
+  @Column({ name: 'installment_group_id', type: 'uuid', nullable: true })
+  installmentGroupId: string | null;
+
+  @Column({ name: 'installment_number', type: 'int', nullable: true })
+  installmentNumber: number | null;
+
+  @Column({ name: 'installment_count', type: 'int', nullable: true })
+  installmentCount: number | null;
+
   @Column()
   description: string;
 

@@ -1,4 +1,6 @@
 import { DbAddEntryUseCase } from '@data/usecases';
+import { AccountRepository } from '@data/protocols/repositories/account-repository';
+import { StatementRepository } from '@data/protocols/repositories/statement-repository';
 import {
   CategoryRepositoryStub,
   EntryRepositoryStub,
@@ -10,6 +12,8 @@ import {
   MockCategoryFactory,
 } from '@test/domain/mocks/models';
 import { CategoryType } from '@domain/models';
+import { AccountType } from '@domain/models/account.model';
+import { Statement, StatementStatus } from '@domain/models/statement.model';
 
 describe('DbAddEntryUseCase', () => {
   let sut: DbAddEntryUseCase;
@@ -324,6 +328,197 @@ describe('DbAddEntryUseCase', () => {
       expect(result.createdAt.getTime()).toBeLessThanOrEqual(
         afterExecution.getTime(),
       );
+    });
+
+    it('creates one installment per count on consecutive statements', async () => {
+      const expenseCategory = MockCategoryFactory.create({
+        id: 'expense-category-id',
+        name: 'Market',
+        type: CategoryType.EXPENSE,
+      });
+      userRepositoryStub.seed([mockUser]);
+      categoryRepositoryStub.seed([expenseCategory], mockUser.id);
+
+      const accountRepository = {
+        findById: jest.fn().mockResolvedValue({
+          id: 'acc-1',
+          userId: mockUser.id,
+          name: 'Nubank',
+          type: AccountType.CREDIT_CARD,
+          closingDay: 3,
+          dueDay: 10,
+        }),
+      } as unknown as AccountRepository;
+
+      const statements: Statement[] = [];
+      const statementRepository = {
+        findByAccountIdAndPeriodEnd: jest.fn(
+          async (_accountId: string, periodEnd: Date) =>
+            statements.find(
+              item => item.periodEnd.getTime() === periodEnd.getTime(),
+            ) ?? null,
+        ),
+        create: jest.fn(async data => {
+          const created: Statement = {
+            id: `stmt-${statements.length + 1}`,
+            accountId: data.accountId,
+            userId: data.userId,
+            periodStart: data.periodStart,
+            periodEnd: data.periodEnd,
+            dueDate: data.dueDate,
+            status: StatementStatus.OPEN,
+            paidAt: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          };
+          statements.push(created);
+          return created;
+        }),
+      } as unknown as StatementRepository;
+
+      sut = new DbAddEntryUseCase(
+        entryRepositoryStub,
+        userRepositoryStub,
+        categoryRepositoryStub,
+        undefined,
+        accountRepository,
+        statementRepository,
+      );
+
+      const result = await sut.execute({
+        userId: mockUser.id,
+        description: 'Notebook',
+        amount: 100,
+        categoryId: expenseCategory.id,
+        issueDate: new Date(2026, 2, 2),
+        dueDate: new Date(2026, 2, 2),
+        accountId: 'acc-1',
+        installmentCount: 3,
+      });
+
+      const created = await entryRepositoryStub.findByUserId(mockUser.id);
+      expect(created).toHaveLength(3);
+      expect(created.map(entry => entry.amount).sort((a, b) => a - b)).toEqual([
+        33, 33, 34,
+      ]);
+      expect(new Set(created.map(entry => entry.installmentGroupId)).size).toBe(
+        1,
+      );
+      expect(created.map(entry => entry.installmentNumber).sort()).toEqual([
+        1, 2, 3,
+      ]);
+      expect(created.every(entry => entry.installmentCount === 3)).toBe(true);
+      expect(new Set(created.map(entry => entry.statementId)).size).toBe(3);
+      expect(result.installmentNumber).toBe(1);
+      expect(result.amount).toBe(33);
+    });
+
+    it('leaves installment fields empty for a single card purchase', async () => {
+      const expenseCategory = MockCategoryFactory.create({
+        id: 'expense-category-id',
+        name: 'Market',
+        type: CategoryType.EXPENSE,
+      });
+      userRepositoryStub.seed([mockUser]);
+      categoryRepositoryStub.seed([expenseCategory], mockUser.id);
+      const accountRepository = {
+        findById: jest.fn().mockResolvedValue({
+          id: 'acc-1',
+          userId: mockUser.id,
+          name: 'Nubank',
+          type: AccountType.CREDIT_CARD,
+          closingDay: 3,
+          dueDay: 10,
+        }),
+      } as unknown as AccountRepository;
+      const statementRepository = {
+        findByAccountIdAndPeriodEnd: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({
+          id: 'stmt-1',
+          accountId: 'acc-1',
+          userId: mockUser.id,
+          periodStart: new Date(),
+          periodEnd: new Date(),
+          dueDate: new Date(2026, 2, 10, 12),
+          status: StatementStatus.OPEN,
+          paidAt: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }),
+      } as unknown as StatementRepository;
+      sut = new DbAddEntryUseCase(
+        entryRepositoryStub,
+        userRepositoryStub,
+        categoryRepositoryStub,
+        undefined,
+        accountRepository,
+        statementRepository,
+      );
+
+      const result = await sut.execute({
+        userId: mockUser.id,
+        description: 'Market',
+        amount: 50,
+        categoryId: expenseCategory.id,
+        issueDate: new Date(2026, 2, 2),
+        dueDate: new Date(2026, 2, 2),
+        accountId: 'acc-1',
+      });
+
+      expect(result.installmentGroupId).toBeNull();
+      expect(result.installmentNumber).toBeNull();
+      expect(result.installmentCount).toBeNull();
+      expect(entryRepositoryStub.getCount()).toBe(1);
+    });
+
+    it('rejects installments without a credit card account', async () => {
+      userRepositoryStub.seed([mockUser]);
+      categoryRepositoryStub.seed([mockCategory], mockUser.id);
+
+      await expect(
+        sut.execute({
+          ...mockRequest,
+          installmentCount: 3,
+          accountId: null,
+        }),
+      ).rejects.toThrow('Installments require a credit card account');
+    });
+
+    it('rejects recurring credit card installments', async () => {
+      const expenseCategory = MockCategoryFactory.create({
+        id: 'expense-category-id',
+        name: 'Market',
+        type: CategoryType.EXPENSE,
+      });
+      userRepositoryStub.seed([mockUser]);
+      categoryRepositoryStub.seed([expenseCategory], mockUser.id);
+      sut = new DbAddEntryUseCase(
+        entryRepositoryStub,
+        userRepositoryStub,
+        categoryRepositoryStub,
+        undefined,
+        {
+          findById: jest.fn(),
+        } as unknown as AccountRepository,
+        {
+          findByAccountIdAndPeriodEnd: jest.fn(),
+          create: jest.fn(),
+        } as unknown as StatementRepository,
+      );
+
+      await expect(
+        sut.execute({
+          userId: mockUser.id,
+          description: 'Notebook',
+          amount: 100,
+          categoryId: expenseCategory.id,
+          issueDate: new Date(2026, 2, 2),
+          dueDate: new Date(2026, 2, 2),
+          accountId: 'acc-1',
+          recurrenceId: 'recurrence-1',
+          installmentCount: 3,
+        }),
+      ).rejects.toThrow('Credit card purchases cannot be recurring');
     });
   });
 });

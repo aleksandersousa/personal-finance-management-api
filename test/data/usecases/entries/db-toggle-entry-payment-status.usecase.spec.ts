@@ -12,6 +12,7 @@ describe('DbToggleEntryPaymentStatusUseCase', () => {
       findRecurrenceIdByType: jest.fn(),
       create: jest.fn(),
       findById: jest.fn(),
+      findByInstallmentGroupId: jest.fn(),
       findByUserId: jest.fn(),
       findByUserIdAndMonth: jest.fn(),
       findByUserIdAndMonthWithFilters: jest.fn(),

@@ -9,6 +9,9 @@ export interface CreateEntryData {
   categoryId: string | null;
   statementId?: string | null;
   userId: string;
+  installmentGroupId?: string | null;
+  installmentNumber?: number | null;
+  installmentCount?: number | null;
 }
 
 export interface UpdateEntryData {
@@ -19,6 +22,9 @@ export interface UpdateEntryData {
   recurrenceId?: string | null;
   categoryId?: string | null;
   statementId?: string | null;
+  installmentGroupId?: string | null;
+  installmentNumber?: number | null;
+  installmentCount?: number | null;
 }
 
 export interface FindEntriesByMonthFilters {
@@ -137,6 +143,7 @@ export interface EntryRepository {
   findRecurrenceIdByType(type: string): Promise<string | null>;
   create(data: CreateEntryData): Promise<EntryModel>;
   findById(id: string): Promise<EntryModel | null>;
+  findByInstallmentGroupId(groupId: string): Promise<EntryModel[]>;
   findByUserId(userId: string): Promise<EntryModel[]>;
   findByUserIdAndMonth(
     userId: string,

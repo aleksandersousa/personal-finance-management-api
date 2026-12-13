@@ -42,6 +42,9 @@ export class EntryRepositoryStub implements EntryRepository {
       userId: data.userId,
       categoryId: data.categoryId,
       statementId: data.statementId ?? null,
+      installmentGroupId: data.installmentGroupId ?? null,
+      installmentNumber: data.installmentNumber ?? null,
+      installmentCount: data.installmentCount ?? null,
       description: data.description,
       amount: data.amount,
       issueDate: data.issueDate,
@@ -64,6 +67,16 @@ export class EntryRepositoryStub implements EntryRepository {
     const entry = this.buildEntry(id, data);
     this.entries.set(id, entry);
     return entry;
+  }
+
+  async findByInstallmentGroupId(groupId: string): Promise<EntryModel[]> {
+    this.throwIfNeeded();
+    return [...this.entries.values()]
+      .filter(entry => entry.installmentGroupId === groupId)
+      .sort(
+        (left, right) =>
+          (left.installmentNumber ?? 0) - (right.installmentNumber ?? 0),
+      );
   }
 
   async findById(id: string): Promise<EntryModel | null> {

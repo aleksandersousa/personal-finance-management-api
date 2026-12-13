@@ -263,6 +263,50 @@ describe('EntryController (e2e)', () => {
       }
     });
 
+    it('forwards installmentCount for credit card purchases', async () => {
+      mockAddEntryUseCase.execute.mockResolvedValue({
+        id: 'entry-1',
+        userId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        description: 'Notebook',
+        amount: 33,
+        issueDate: new Date('2026-03-02T00:00:00Z'),
+        dueDate: new Date('2026-03-10T00:00:00Z'),
+        categoryId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        recurrenceId: null,
+        isPaid: false,
+        statementId: 'stmt-1',
+        accountId: 'b1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        installmentGroupId: 'group-1',
+        installmentNumber: 1,
+        installmentCount: 3,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as any);
+
+      const response = await request(app.getHttpServer())
+        .post('/entries')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          description: 'Notebook',
+          amount: 100,
+          categoryId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+          issueDate: '2026-03-02T00:00:00Z',
+          dueDate: '2026-03-02T00:00:00Z',
+          accountId: 'b1b2c3d4-e5f6-7890-abcd-ef1234567890',
+          installmentCount: 3,
+        });
+
+      expect(response.status).toBe(201);
+      expect(mockAddEntryUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          installmentCount: 3,
+          accountId: 'b1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        }),
+      );
+      expect(response.body.installmentNumber).toBe(1);
+      expect(response.body.installmentCount).toBe(3);
+    });
+
     it('should handle validation errors', async () => {
       // Arrange - Invalid data
       const invalidData = {
