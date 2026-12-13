@@ -10,6 +10,9 @@ export interface EntryModel {
   statementId?: string | null;
   accountId?: string | null;
   accountName?: string | null;
+  installmentGroupId?: string | null;
+  installmentNumber?: number | null;
+  installmentCount?: number | null;
   description: string;
   amount: number;
   issueDate: Date;

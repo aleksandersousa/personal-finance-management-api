@@ -83,6 +83,15 @@ export class EntryResponseDto {
   @ApiProperty({ nullable: true, required: false })
   accountName?: string | null;
 
+  @ApiProperty({ nullable: true, required: false })
+  installmentGroupId?: string | null;
+
+  @ApiProperty({ nullable: true, required: false })
+  installmentNumber?: number | null;
+
+  @ApiProperty({ nullable: true, required: false })
+  installmentCount?: number | null;
+
   @ApiProperty({
     description: 'Entry creation date',
     example: '2025-01-15T10:00:00Z',

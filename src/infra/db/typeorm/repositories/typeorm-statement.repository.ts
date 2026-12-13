@@ -69,6 +69,9 @@ export class TypeormStatementRepository implements StatementRepository {
         categoryId: entry.categoryId,
         categoryName: entry.category?.name ?? null,
         categoryColor: entry.category?.color ?? null,
+        installmentNumber: entry.installmentNumber ?? null,
+        installmentCount: entry.installmentCount ?? null,
+        isPaid: entity.status === StatementStatus.PAID,
       })),
     };
   }

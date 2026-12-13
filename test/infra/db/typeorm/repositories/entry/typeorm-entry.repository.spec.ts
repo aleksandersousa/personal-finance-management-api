@@ -119,6 +119,9 @@ describe('TypeormEntryRepository', () => {
     expect(mockRepository.create).toHaveBeenCalledWith({
       ...createData,
       statementId: null,
+      installmentGroupId: null,
+      installmentNumber: null,
+      installmentCount: null,
     });
     expect(result.issueDate).toEqual(createData.issueDate);
     expect(result.dueDate).toEqual(createData.dueDate);

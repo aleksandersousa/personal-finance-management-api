@@ -36,23 +36,40 @@ export class DbDeleteEntryUseCase implements DeleteEntryUseCase {
       throw new Error('User does not own this entry');
     }
 
-    // Cancel notification before deleting entry
-    if (this.cancelNotificationUseCase) {
-      try {
-        await this.cancelNotificationUseCase.execute({
-          entryId: request.entryId,
-        });
-      } catch (error) {
-        // Log error but don't fail deletion if notification cancellation fails
-        console.error('Failed to cancel notification:', error);
-      }
+    const group = entry.installmentGroupId
+      ? await this.entryRepository.findByInstallmentGroupId(
+          entry.installmentGroupId,
+        )
+      : [entry];
+
+    if (group.every(item => item.isPaid) && entry.installmentGroupId) {
+      throw new Error('Cannot delete a paid installment group');
     }
 
-    // Perform soft delete
-    const deletedAt = await this.entryRepository.softDelete(request.entryId);
+    const targets = entry.installmentGroupId
+      ? group.filter(item => !item.isPaid)
+      : [entry];
 
-    if (this.statementRepository) {
-      await deleteStatementIfEmpty(this.statementRepository, entry.statementId);
+    let deletedAt = new Date();
+    for (const item of targets) {
+      if (this.cancelNotificationUseCase) {
+        try {
+          await this.cancelNotificationUseCase.execute({
+            entryId: item.id,
+          });
+        } catch (error) {
+          console.error('Failed to cancel notification:', error);
+        }
+      }
+
+      deletedAt = await this.entryRepository.softDelete(item.id);
+
+      if (this.statementRepository) {
+        await deleteStatementIfEmpty(
+          this.statementRepository,
+          item.statementId,
+        );
+      }
     }
 
     return {

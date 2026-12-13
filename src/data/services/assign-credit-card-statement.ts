@@ -2,6 +2,10 @@ import { AccountRepository } from '@/data/protocols/repositories/account-reposit
 import { StatementRepository } from '@/data/protocols/repositories/statement-repository';
 import { calculateCreditCardCycle } from '@domain/credit-card-cycle';
 import { AccountType } from '@domain/models/account.model';
+import { StatementStatus } from '@domain/models/statement.model';
+import { shiftDateToMonth } from '@domain/recurrence';
+
+const MAX_PAID_SKIP = 60;
 
 export const assignCreditCardStatement = async (
   accountRepository: AccountRepository,
@@ -18,26 +22,37 @@ export const assignCreditCardStatement = async (
     throw new Error('Account is not a credit card');
   }
 
-  const cycle = calculateCreditCardCycle(
-    issueDate,
-    account.closingDay,
-    account.dueDay,
-  );
-  let statement = await statementRepository.findByAccountIdAndPeriodEnd(
-    accountId,
-    cycle.periodEnd,
-  );
-  if (!statement) {
-    statement = await statementRepository.create({
+  let purchaseDate = new Date(issueDate);
+  for (let attempt = 0; attempt < MAX_PAID_SKIP; attempt++) {
+    const cycle = calculateCreditCardCycle(
+      purchaseDate,
+      account.closingDay,
+      account.dueDay,
+    );
+    let statement = await statementRepository.findByAccountIdAndPeriodEnd(
       accountId,
-      userId,
-      periodStart: cycle.periodStart,
-      periodEnd: cycle.periodEnd,
-      dueDate: cycle.dueDate,
-    });
+      cycle.periodEnd,
+    );
+    if (!statement) {
+      statement = await statementRepository.create({
+        accountId,
+        userId,
+        periodStart: cycle.periodStart,
+        periodEnd: cycle.periodEnd,
+        dueDate: cycle.dueDate,
+      });
+    }
+    if (statement.status !== StatementStatus.PAID) {
+      return { statementId: statement.id, dueDate: statement.dueDate };
+    }
+    purchaseDate = shiftDateToMonth(
+      purchaseDate,
+      purchaseDate.getFullYear(),
+      purchaseDate.getMonth() + 1,
+    );
   }
 
-  return { statementId: statement.id, dueDate: statement.dueDate };
+  throw new Error('No open credit card statement available');
 };
 
 export const deleteStatementIfEmpty = async (

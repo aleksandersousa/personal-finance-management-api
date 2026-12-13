@@ -149,6 +149,39 @@ describe('assignCreditCardStatement', () => {
     });
     expect(result.statementId).toBe('stmt-new');
   });
+
+  it('skips a paid statement and uses the next open cycle', async () => {
+    const paid = makeStatement({
+      id: 'stmt-paid',
+      status: StatementStatus.PAID,
+      paidAt: new Date('2026-03-10'),
+    });
+    const nextOpen = makeStatement({
+      id: 'stmt-open',
+      periodStart: new Date(2026, 2, 4, 12),
+      periodEnd: new Date(2026, 3, 3, 12),
+      dueDate: new Date(2026, 3, 10, 12),
+      status: StatementStatus.OPEN,
+    });
+    accountRepository.findById.mockResolvedValue(makeAccount());
+    statementRepository.findByAccountIdAndPeriodEnd
+      .mockResolvedValueOnce(paid)
+      .mockResolvedValueOnce(nextOpen);
+
+    const result = await assignCreditCardStatement(
+      accountRepository,
+      statementRepository,
+      'user-1',
+      'acc-1',
+      new Date(2026, 2, 2),
+    );
+
+    expect(result.statementId).toBe('stmt-open');
+    expect(statementRepository.create).not.toHaveBeenCalled();
+    expect(
+      statementRepository.findByAccountIdAndPeriodEnd,
+    ).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('deleteStatementIfEmpty', () => {

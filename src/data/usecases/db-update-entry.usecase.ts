@@ -10,10 +10,12 @@ import { AccountRepository } from '../protocols/repositories/account-repository'
 import { StatementRepository } from '../protocols/repositories/statement-repository';
 import { CreateNotificationUseCase } from '@domain/usecases/create-notification.usecase';
 import { CancelNotificationUseCase } from '@domain/usecases/cancel-notification.usecase';
+import { splitInstallmentAmounts } from '@domain/installment-amounts';
 import {
   assignCreditCardStatement,
   deleteStatementIfEmpty,
 } from '../services/assign-credit-card-statement';
+import { createInstallmentGroup } from '../services/create-installment-group';
 
 export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
   constructor(
@@ -89,6 +91,72 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
       if (!linked) {
         throw new Error('Category does not belong to the user');
       }
+    }
+
+    if (existingEntry.installmentGroupId) {
+      const group = await this.entryRepository.findByInstallmentGroupId(
+        existingEntry.installmentGroupId,
+      );
+      const total = group.reduce((sum, item) => sum + item.amount, 0);
+      const currentCount = existingEntry.installmentCount ?? group.length;
+      const nextCount = request.installmentCount ?? currentCount;
+      const nextTotal =
+        request.amount === existingEntry.amount ? total : request.amount;
+      const structuralChange =
+        nextTotal !== total || nextCount !== currentCount;
+
+      if (structuralChange && group.some(item => item.isPaid)) {
+        throw new Error(
+          'Cannot change installment amount after a statement is paid',
+        );
+      }
+      if (structuralChange && nextCount !== group.length) {
+        const accountId = request.accountId ?? existingEntry.accountId;
+        if (
+          !accountId ||
+          !this.accountRepository ||
+          !this.statementRepository
+        ) {
+          throw new Error('Credit card accounts are not available');
+        }
+        for (const item of group) {
+          const statementId = item.statementId;
+          await this.entryRepository.delete(item.id);
+          await deleteStatementIfEmpty(this.statementRepository, statementId);
+        }
+        return createInstallmentGroup({
+          entryRepository: this.entryRepository,
+          accountRepository: this.accountRepository,
+          statementRepository: this.statementRepository,
+          userId: request.userId,
+          accountId,
+          description: request.description,
+          amount: nextTotal,
+          categoryId: request.categoryId,
+          issueDate: request.issueDate,
+          installmentCount: nextCount,
+        });
+      }
+
+      const amounts = structuralChange
+        ? splitInstallmentAmounts(nextTotal, group.length)
+        : group.map(item => item.amount);
+      const ordered = [...group].sort(
+        (left, right) =>
+          (left.installmentNumber ?? 0) - (right.installmentNumber ?? 0),
+      );
+      let updatedCurrent: EntryModel | null = null;
+      for (const [index, item] of ordered.entries()) {
+        const updated = await this.entryRepository.update(item.id, {
+          description: request.description.trim(),
+          categoryId: request.categoryId,
+          amount: amounts[index],
+        });
+        if (item.id === request.id) {
+          updatedCurrent = updated;
+        }
+      }
+      return updatedCurrent ?? existingEntry;
     }
 
     const previousStatementId = existingEntry.statementId ?? null;

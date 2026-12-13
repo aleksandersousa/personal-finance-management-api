@@ -33,6 +33,9 @@ export interface StatementPurchase {
   categoryId: string | null;
   categoryName: string | null;
   categoryColor: string | null;
+  installmentNumber?: number | null;
+  installmentCount?: number | null;
+  isPaid?: boolean;
 }
 
 export interface StatementDetails extends Statement {

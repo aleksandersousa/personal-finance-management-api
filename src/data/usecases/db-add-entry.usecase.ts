@@ -12,6 +12,7 @@ import { AccountRepository } from '../protocols/repositories/account-repository'
 import { StatementRepository } from '../protocols/repositories/statement-repository';
 import { CreateNotificationUseCase } from '@domain/usecases/create-notification.usecase';
 import { assignCreditCardStatement } from '../services/assign-credit-card-statement';
+import { createInstallmentGroup } from '../services/create-installment-group';
 
 export class DbAddEntryUseCase implements AddEntryUseCase {
   constructor(
@@ -73,6 +74,19 @@ export class DbAddEntryUseCase implements AddEntryUseCase {
       }
     }
 
+    const installmentCount = request.installmentCount ?? 1;
+    if (
+      installmentCount !== 1 &&
+      (!Number.isInteger(installmentCount) ||
+        installmentCount < 1 ||
+        installmentCount > 36)
+    ) {
+      throw new Error('Installment count must be between 1 and 36');
+    }
+    if (installmentCount > 1 && !request.accountId) {
+      throw new Error('Installments require a credit card account');
+    }
+
     let statementId: string | null = null;
     if (request.accountId) {
       if (!this.accountRepository || !this.statementRepository) {
@@ -84,6 +98,22 @@ export class DbAddEntryUseCase implements AddEntryUseCase {
       if (categoryType !== 'EXPENSE') {
         throw new Error('Credit card purchases must be expenses');
       }
+
+      if (installmentCount > 1) {
+        return createInstallmentGroup({
+          entryRepository: this.entryRepository,
+          accountRepository: this.accountRepository,
+          statementRepository: this.statementRepository,
+          userId: request.userId,
+          accountId: request.accountId,
+          description: request.description,
+          amount: request.amount,
+          categoryId: request.categoryId,
+          issueDate: request.issueDate,
+          installmentCount,
+        });
+      }
+
       const assigned = await assignCreditCardStatement(
         this.accountRepository,
         this.statementRepository,

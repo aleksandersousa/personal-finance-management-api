@@ -77,9 +77,21 @@ export class TypeormEntryRepository implements EntryRepository {
       issueDate: data.issueDate,
       dueDate: data.dueDate,
       statementId: data.statementId ?? null,
+      installmentGroupId: data.installmentGroupId ?? null,
+      installmentNumber: data.installmentNumber ?? null,
+      installmentCount: data.installmentCount ?? null,
     });
     const saved = await this.entryRepository.save(entity);
     return this.mapToModel(saved);
+  }
+
+  async findByInstallmentGroupId(groupId: string): Promise<EntryModel[]> {
+    const entries = await this.entryRepository.find({
+      where: { installmentGroupId: groupId },
+      relations: ENTRY_RELATIONS,
+      order: { installmentNumber: 'ASC' },
+    });
+    return entries.map(entry => this.mapToModel(entry));
   }
 
   async findById(id: string): Promise<EntryModel | null> {
@@ -649,6 +661,9 @@ export class TypeormEntryRepository implements EntryRepository {
         : null,
       isPaid: isEntityPaid(entity),
       statementId: entity.statementId ?? null,
+      installmentGroupId: entity.installmentGroupId ?? null,
+      installmentNumber: entity.installmentNumber ?? null,
+      installmentCount: entity.installmentCount ?? null,
       accountId: entity.statement?.accountId ?? null,
       accountName: entity.statement?.account?.name ?? null,
       entryType: entity.category?.type,

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -112,6 +113,7 @@ export class EntryController {
         dueDate: new Date(createEntryDto.dueDate),
         categoryId: createEntryDto.categoryId,
         accountId: createEntryDto.accountId,
+        installmentCount: createEntryDto.installmentCount,
       });
 
       const duration = Date.now() - startTime;
@@ -146,6 +148,9 @@ export class EntryController {
         statementId: entry.statementId ?? null,
         accountId: entry.accountId ?? null,
         accountName: entry.accountName ?? null,
+        installmentGroupId: entry.installmentGroupId ?? null,
+        installmentNumber: entry.installmentNumber ?? null,
+        installmentCount: entry.installmentCount ?? null,
         createdAt: entry.createdAt,
         updatedAt: entry.updatedAt,
       };
@@ -390,6 +395,7 @@ export class EntryController {
         dueDate: new Date(updateEntryDto.dueDate),
         categoryId: updateEntryDto.categoryId,
         accountId: updateEntryDto.accountId,
+        installmentCount: updateEntryDto.installmentCount,
       });
 
       const duration = Date.now() - startTime;
@@ -424,6 +430,9 @@ export class EntryController {
         statementId: entry.statementId ?? null,
         accountId: entry.accountId ?? null,
         accountName: entry.accountName ?? null,
+        installmentGroupId: entry.installmentGroupId ?? null,
+        installmentNumber: entry.installmentNumber ?? null,
+        installmentCount: entry.installmentCount ?? null,
         createdAt: entry.createdAt,
         updatedAt: entry.updatedAt,
       };
@@ -441,6 +450,9 @@ export class EntryController {
       }
       if (this.isNotFoundError(error.message)) {
         throw new NotFoundException(error.message);
+      }
+      if (this.isConflictError(error.message)) {
+        throw new ConflictException(error.message);
       }
       if (this.isClientError(error.message)) {
         throw new BadRequestException(error.message);
@@ -551,6 +563,9 @@ export class EntryController {
       if (this.isNotFoundError(error.message)) {
         throw new NotFoundException(error.message);
       }
+      if (this.isConflictError(error.message)) {
+        throw new ConflictException(error.message);
+      }
       if (this.isClientError(error.message)) {
         throw new BadRequestException(error.message);
       }
@@ -617,6 +632,13 @@ export class EntryController {
       }
       throw new BadRequestException('Failed to retrieve months and years');
     }
+  }
+
+  private isConflictError(message: string): boolean {
+    return (
+      message.toLowerCase().includes('after a statement is paid') ||
+      message.toLowerCase().includes('paid installment group')
+    );
   }
 
   private isClientError(message: string): boolean {

@@ -36,6 +36,9 @@ describe('StatementController (e2e)', () => {
         categoryId: 'category-1',
         categoryName: 'Food',
         categoryColor: '#FF0000',
+        installmentNumber: 2,
+        installmentCount: 12,
+        isPaid: false,
       },
     ],
     createdAt: new Date('2026-03-04T00:00:00.000Z'),
@@ -111,6 +114,9 @@ describe('StatementController (e2e)', () => {
       expect(response.body.id).toBe(statementId);
       expect(response.body.amount).toBe(150.5);
       expect(response.body.entries).toHaveLength(1);
+      expect(response.body.entries[0].installmentNumber).toBe(2);
+      expect(response.body.entries[0].installmentCount).toBe(12);
+      expect(response.body.entries[0].isPaid).toBe(false);
       expect(response.body.entries[0].issueDate).toBe(
         statement.entries[0].issueDate.toISOString(),
       );
