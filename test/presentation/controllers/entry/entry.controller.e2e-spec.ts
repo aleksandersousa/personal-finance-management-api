@@ -527,6 +527,27 @@ describe('EntryController (e2e)', () => {
       expect([400, 401, 403, 404]).toContain(response.status);
     });
 
+    it('returns 409 when installment amount cannot change after a paid statement', async () => {
+      const entryId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
+      mockUpdateEntryUseCase.execute.mockRejectedValue(
+        new Error('Cannot change installment amount after a statement is paid'),
+      );
+
+      const response = await request(app.getHttpServer())
+        .put(`/entries/${entryId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          description: 'Notebook',
+          amount: 200,
+          categoryId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+          issueDate: '2026-03-02T00:00:00Z',
+          dueDate: '2026-03-02T00:00:00Z',
+          installmentCount: 3,
+        });
+
+      expect(response.status).toBe(409);
+    });
+
     it('should handle requests without authentication', async () => {
       // Arrange
       const entryId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';

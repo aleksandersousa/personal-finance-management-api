@@ -14,6 +14,7 @@ import {
 import { CategoryType } from '@domain/models';
 import { AccountType } from '@domain/models/account.model';
 import { Statement, StatementStatus } from '@domain/models/statement.model';
+import { calculateCreditCardCycle } from '@domain/credit-card-cycle';
 
 describe('DbAddEntryUseCase', () => {
   let sut: DbAddEntryUseCase;
@@ -411,6 +412,91 @@ describe('DbAddEntryUseCase', () => {
       expect(new Set(created.map(entry => entry.statementId)).size).toBe(3);
       expect(result.installmentNumber).toBe(1);
       expect(result.amount).toBe(33);
+    });
+
+    it('skips a paid cycle so installments land on distinct open statements', async () => {
+      const expenseCategory = MockCategoryFactory.create({
+        id: 'expense-category-id',
+        name: 'Market',
+        type: CategoryType.EXPENSE,
+      });
+      userRepositoryStub.seed([mockUser]);
+      categoryRepositoryStub.seed([expenseCategory], mockUser.id);
+      const issueDate = new Date(2026, 2, 2);
+      const firstCycle = calculateCreditCardCycle(issueDate, 3, 10);
+      const statements: Statement[] = [
+        {
+          id: 'stmt-paid',
+          accountId: 'acc-1',
+          userId: mockUser.id,
+          periodStart: firstCycle.periodStart,
+          periodEnd: firstCycle.periodEnd,
+          dueDate: firstCycle.dueDate,
+          status: StatementStatus.PAID,
+          paidAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ];
+      const accountRepository = {
+        findById: jest.fn().mockResolvedValue({
+          id: 'acc-1',
+          userId: mockUser.id,
+          name: 'Nubank',
+          type: AccountType.CREDIT_CARD,
+          closingDay: 3,
+          dueDay: 10,
+        }),
+      } as unknown as AccountRepository;
+      const statementRepository = {
+        findByAccountIdAndPeriodEnd: jest.fn(
+          async (_accountId: string, periodEnd: Date) =>
+            statements.find(
+              item => item.periodEnd.getTime() === periodEnd.getTime(),
+            ) ?? null,
+        ),
+        create: jest.fn(async data => {
+          const created: Statement = {
+            id: `stmt-${statements.length + 1}`,
+            accountId: data.accountId,
+            userId: data.userId,
+            periodStart: data.periodStart,
+            periodEnd: data.periodEnd,
+            dueDate: data.dueDate,
+            status: StatementStatus.OPEN,
+            paidAt: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          };
+          statements.push(created);
+          return created;
+        }),
+      } as unknown as StatementRepository;
+      sut = new DbAddEntryUseCase(
+        entryRepositoryStub,
+        userRepositoryStub,
+        categoryRepositoryStub,
+        undefined,
+        accountRepository,
+        statementRepository,
+      );
+
+      await sut.execute({
+        userId: mockUser.id,
+        description: 'Notebook',
+        amount: 100,
+        categoryId: expenseCategory.id,
+        issueDate,
+        dueDate: issueDate,
+        accountId: 'acc-1',
+        installmentCount: 3,
+      });
+
+      const created = await entryRepositoryStub.findByUserId(mockUser.id);
+      expect(new Set(created.map(entry => entry.statementId)).size).toBe(3);
+      expect(created.some(entry => entry.statementId === 'stmt-paid')).toBe(
+        false,
+      );
     });
 
     it('leaves installment fields empty for a single card purchase', async () => {

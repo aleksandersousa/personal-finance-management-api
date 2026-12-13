@@ -393,5 +393,60 @@ describe('DbUpdateEntryUseCase', () => {
         'Cannot change installment amount after a statement is paid',
       );
     });
+
+    it('does not resplit when the request amount is this parcela', async () => {
+      const user = MockUserFactory.create({ id: 'user-123' });
+      const category = MockCategoryFactory.create({ id: 'category-123' });
+      const groupId = 'group-1';
+      const first = MockEntryFactory.create({
+        id: 'inst-1',
+        userId: user.id,
+        amount: 33,
+        installmentGroupId: groupId,
+        installmentNumber: 1,
+        installmentCount: 3,
+        isPaid: false,
+        categoryId: category.id,
+      });
+      const second = MockEntryFactory.create({
+        id: 'inst-2',
+        userId: user.id,
+        amount: 33,
+        installmentGroupId: groupId,
+        installmentNumber: 2,
+        installmentCount: 3,
+        isPaid: false,
+        categoryId: category.id,
+      });
+      const third = MockEntryFactory.create({
+        id: 'inst-3',
+        userId: user.id,
+        amount: 34,
+        installmentGroupId: groupId,
+        installmentNumber: 3,
+        installmentCount: 3,
+        isPaid: false,
+        categoryId: category.id,
+      });
+      entryRepositoryStub.seed([first, second, third]);
+      userRepositoryStub.seed([user]);
+      categoryRepositoryStub.seed([category], user.id);
+
+      await useCase.execute(
+        MockEntryFactory.createUpdateRequest({
+          id: first.id,
+          userId: user.id,
+          categoryId: category.id,
+          description: 'Notebook',
+          amount: 33,
+          installmentCount: 3,
+        }),
+      );
+
+      const group = await entryRepositoryStub.findByInstallmentGroupId(groupId);
+      expect(group.map(entry => entry.amount).sort((a, b) => a - b)).toEqual([
+        33, 33, 34,
+      ]);
+    });
   });
 });
