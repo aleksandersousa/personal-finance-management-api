@@ -3,6 +3,7 @@ import {
   UpdateEntryUseCase,
 } from '@domain/usecases/update-entry.usecase';
 import { EntryModel } from '@domain/models/entry.model';
+import { AccountType } from '@domain/models/account.model';
 import { EntryRepository } from '../protocols/repositories/entry-repository';
 import { UserRepository } from '../protocols/repositories/user-repository';
 import { CategoryRepository } from '../protocols/repositories/category-repository';
@@ -119,11 +120,6 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
         ) {
           throw new Error('Credit card accounts are not available');
         }
-        for (const item of group) {
-          const statementId = item.statementId;
-          await this.entryRepository.delete(item.id);
-          await deleteStatementIfEmpty(this.statementRepository, statementId);
-        }
         const assigned = await assignCreditCardStatement(
           this.accountRepository,
           this.statementRepository,
@@ -131,11 +127,16 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
           accountId,
           issueDate,
         );
+        for (const item of group) {
+          const statementId = item.statementId;
+          await this.entryRepository.delete(item.id);
+          await deleteStatementIfEmpty(this.statementRepository, statementId);
+        }
         return this.entryRepository.create({
           userId: request.userId,
           description: request.description.trim(),
           amount: nextTotal,
-          issueDate: request.issueDate,
+          issueDate: issueDate,
           dueDate: new Date(assigned.dueDate),
           recurrenceId: null,
           categoryId: request.categoryId,
@@ -155,6 +156,7 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
         ) {
           throw new Error('Credit card accounts are not available');
         }
+        await this.ensureCardAccount(request.userId, accountId);
         for (const item of group) {
           const statementId = item.statementId;
           await this.entryRepository.delete(item.id);
@@ -200,6 +202,12 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
       request.installmentCount !== null &&
       request.installmentCount > 1
     ) {
+      if (
+        !Number.isInteger(request.installmentCount) ||
+        request.installmentCount > 36
+      ) {
+        throw new Error('Installment count must be between 1 and 36');
+      }
       const accountId = request.accountId ?? existingEntry.accountId;
       if (!accountId || !this.accountRepository || !this.statementRepository) {
         throw new Error('Credit card accounts are not available');
@@ -212,6 +220,7 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
           'Cannot change installment amount after a statement is paid',
         );
       }
+      await this.ensureCardAccount(request.userId, accountId);
       const previousStatementId = existingEntry.statementId ?? null;
       await this.entryRepository.delete(request.id);
       await deleteStatementIfEmpty(
@@ -310,5 +319,18 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
     }
 
     return updatedEntry;
+  }
+
+  private async ensureCardAccount(
+    userId: string,
+    accountId: string,
+  ): Promise<void> {
+    const account = await this.accountRepository!.findById(accountId);
+    if (!account || account.userId !== userId) {
+      throw new Error('Account not found');
+    }
+    if (account.type !== AccountType.CREDIT_CARD) {
+      throw new Error('Account is not a credit card');
+    }
   }
 }
