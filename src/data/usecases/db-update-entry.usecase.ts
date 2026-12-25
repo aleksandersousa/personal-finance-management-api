@@ -159,6 +159,43 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
       return updatedCurrent ?? existingEntry;
     }
 
+    if (
+      request.installmentCount !== undefined &&
+      request.installmentCount !== null &&
+      request.installmentCount > 1
+    ) {
+      const accountId = request.accountId ?? existingEntry.accountId;
+      if (!accountId || !this.accountRepository || !this.statementRepository) {
+        throw new Error('Credit card accounts are not available');
+      }
+      if (categoryType !== 'EXPENSE') {
+        throw new Error('Credit card purchases must be expenses');
+      }
+      if (existingEntry.isPaid) {
+        throw new Error(
+          'Cannot change installment amount after a statement is paid',
+        );
+      }
+      const previousStatementId = existingEntry.statementId ?? null;
+      await this.entryRepository.delete(request.id);
+      await deleteStatementIfEmpty(
+        this.statementRepository,
+        previousStatementId,
+      );
+      return createInstallmentGroup({
+        entryRepository: this.entryRepository,
+        accountRepository: this.accountRepository,
+        statementRepository: this.statementRepository,
+        userId: request.userId,
+        accountId,
+        description: request.description,
+        amount: request.amount,
+        categoryId: request.categoryId,
+        issueDate: request.issueDate,
+        installmentCount: request.installmentCount,
+      });
+    }
+
     const previousStatementId = existingEntry.statementId ?? null;
     let statementId: string | null = null;
     if (request.accountId) {
