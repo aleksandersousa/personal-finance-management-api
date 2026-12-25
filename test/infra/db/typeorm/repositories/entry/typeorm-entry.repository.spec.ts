@@ -479,64 +479,71 @@ describe('TypeormEntryRepository', () => {
   });
 
   it('returns fixed entries summary and current balance', async () => {
-    jest.spyOn(repository, 'findByUserId').mockResolvedValue([
-      {
-        ...makeEntryEntity({ amount: 1000, recurrenceId: 'r1' }),
-        category: { type: 'INCOME' },
-      },
-      {
-        ...makeEntryEntity({
-          id: 'entry-1b',
-          amount: 1000,
-          recurrenceId: 'r1',
-          dueDate: new Date('2026-12-25T00:00:00.000Z'),
-        }),
-        category: { type: 'INCOME' },
-      },
-      {
-        ...makeEntryEntity({ id: 'e1', amount: 400, recurrenceId: 'r2' }),
-        category: { type: 'EXPENSE' },
-        isPaid: true,
-        payment: {
-          id: 'p1',
-          entryId: 'e1',
-          amount: 400,
-          createdAt: new Date(),
-        },
-      },
-      {
-        ...makeEntryEntity({ id: 'e2', amount: 250, recurrenceId: 'r3' }),
-        category: { type: 'EXPENSE' },
-        isPaid: false,
-      },
-      {
-        ...makeEntryEntity({ id: 'e3', amount: 500, recurrenceId: null }),
-        category: { type: 'INCOME' },
-      },
-      {
-        ...makeEntryEntity({ id: 'e4', amount: 120, recurrenceId: null }),
-        category: { type: 'EXPENSE' },
-        isPaid: true,
-        payment: {
-          id: 'p2',
-          entryId: 'e4',
-          amount: 120,
-          createdAt: new Date(),
-        },
-      },
-    ] as any);
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-20T12:00:00.000Z'));
 
-    const fixedSummary = await repository.getFixedEntriesSummary('user-1');
-    const currentBalance = await repository.getCurrentBalance('user-1');
+    try {
+      jest.spyOn(repository, 'findByUserId').mockResolvedValue([
+        {
+          ...makeEntryEntity({ amount: 1000, recurrenceId: 'r1' }),
+          category: { type: 'INCOME' },
+        },
+        {
+          ...makeEntryEntity({
+            id: 'entry-1b',
+            amount: 1000,
+            recurrenceId: 'r1',
+            dueDate: new Date('2026-12-25T00:00:00.000Z'),
+          }),
+          category: { type: 'INCOME' },
+        },
+        {
+          ...makeEntryEntity({ id: 'e1', amount: 400, recurrenceId: 'r2' }),
+          category: { type: 'EXPENSE' },
+          isPaid: true,
+          payment: {
+            id: 'p1',
+            entryId: 'e1',
+            amount: 400,
+            createdAt: new Date(),
+          },
+        },
+        {
+          ...makeEntryEntity({ id: 'e2', amount: 250, recurrenceId: 'r3' }),
+          category: { type: 'EXPENSE' },
+          isPaid: false,
+        },
+        {
+          ...makeEntryEntity({ id: 'e3', amount: 500, recurrenceId: null }),
+          category: { type: 'INCOME' },
+        },
+        {
+          ...makeEntryEntity({ id: 'e4', amount: 120, recurrenceId: null }),
+          category: { type: 'EXPENSE' },
+          isPaid: true,
+          payment: {
+            id: 'p2',
+            entryId: 'e4',
+            amount: 120,
+            createdAt: new Date(),
+          },
+        },
+      ] as any);
 
-    expect(fixedSummary).toEqual({
-      fixedIncome: 1000,
-      fixedExpenses: 650,
-      fixedNetFlow: 350,
-      entriesCount: 3,
-      pendingIncome: 1000,
-    });
-    expect(currentBalance).toBe(980);
+      const fixedSummary = await repository.getFixedEntriesSummary('user-1');
+      const currentBalance = await repository.getCurrentBalance('user-1');
+
+      expect(fixedSummary).toEqual({
+        fixedIncome: 1000,
+        fixedExpenses: 650,
+        fixedNetFlow: 350,
+        entriesCount: 3,
+        pendingIncome: 1000,
+      });
+      expect(currentBalance).toBe(980);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('returns distinct month/year values from raw query rows', async () => {

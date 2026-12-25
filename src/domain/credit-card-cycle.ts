@@ -15,7 +15,7 @@ export const calculateCreditCardCycle = (
   const year = purchaseDate.getFullYear();
   const month = purchaseDate.getMonth();
   const day = purchaseDate.getDate();
-  const closingOffset = day > closingDay ? 1 : 0;
+  const closingOffset = day >= closingDay ? 1 : 0;
   const periodEnd = atNoon(year, month + closingOffset, closingDay);
   const previousClose = atNoon(
     periodEnd.getFullYear(),

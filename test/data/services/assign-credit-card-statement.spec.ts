@@ -150,6 +150,38 @@ describe('assignCreditCardStatement', () => {
     expect(result.statementId).toBe('stmt-new');
   });
 
+  it('assigns a purchase made on the closing day to the next statement', async () => {
+    const nextStatement = makeStatement({
+      id: 'stmt-next',
+      periodStart: new Date(2026, 2, 4, 12),
+      periodEnd: new Date(2026, 3, 3, 12),
+      dueDate: new Date(2026, 3, 10, 12),
+    });
+    accountRepository.findById.mockResolvedValue(makeAccount());
+    statementRepository.findByAccountIdAndPeriodEnd.mockResolvedValue(null);
+    statementRepository.create.mockResolvedValue(nextStatement);
+
+    const result = await assignCreditCardStatement(
+      accountRepository,
+      statementRepository,
+      'user-1',
+      'acc-1',
+      new Date(2026, 2, 3, 12),
+    );
+
+    expect(
+      statementRepository.findByAccountIdAndPeriodEnd,
+    ).toHaveBeenCalledWith('acc-1', new Date(2026, 3, 3, 12));
+    expect(statementRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        periodStart: new Date(2026, 2, 4, 12),
+        periodEnd: new Date(2026, 3, 3, 12),
+        dueDate: new Date(2026, 3, 10, 12),
+      }),
+    );
+    expect(result.statementId).toBe('stmt-next');
+  });
+
   it('skips a paid statement and uses the next open cycle', async () => {
     const paid = makeStatement({
       id: 'stmt-paid',

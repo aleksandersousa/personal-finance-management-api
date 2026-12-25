@@ -461,6 +461,99 @@ describe('EntryController (e2e)', () => {
       }
     });
 
+    it('forwards installmentCount 1 to the use case', async () => {
+      const entryId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
+      mockUpdateEntryUseCase.execute.mockResolvedValue({
+        id: entryId,
+        description: 'Notebook',
+        amount: 10000,
+        categoryId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        issueDate: new Date('2026-03-02T00:00:00Z'),
+        dueDate: new Date('2026-03-10T00:00:00Z'),
+        userId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        recurrenceId: null,
+        isPaid: false,
+        statementId: 'stmt-1',
+        installmentGroupId: null,
+        installmentNumber: null,
+        installmentCount: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as any);
+
+      const response = await request(app.getHttpServer())
+        .put(`/entries/${entryId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          description: 'Notebook',
+          amount: 10000,
+          categoryId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+          issueDate: '2026-03-02T00:00:00Z',
+          dueDate: '2026-03-10T00:00:00Z',
+          installmentCount: 1,
+        });
+
+      expect(response.status).toBe(200);
+      expect(mockUpdateEntryUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ installmentCount: 1 }),
+      );
+    });
+
+    it('omits installmentCount when the body does not carry it', async () => {
+      const entryId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
+      mockUpdateEntryUseCase.execute.mockResolvedValue({
+        id: entryId,
+        description: 'Notebook',
+        amount: 10000,
+        categoryId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        issueDate: new Date('2026-03-02T00:00:00Z'),
+        dueDate: new Date('2026-03-10T00:00:00Z'),
+        userId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        recurrenceId: null,
+        isPaid: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as any);
+
+      const response = await request(app.getHttpServer())
+        .put(`/entries/${entryId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          description: 'Notebook',
+          amount: 10000,
+          categoryId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+          issueDate: '2026-03-02T00:00:00Z',
+          dueDate: '2026-03-10T00:00:00Z',
+        });
+
+      expect(response.status).toBe(200);
+      expect(mockUpdateEntryUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ installmentCount: undefined }),
+      );
+    });
+
+    it('rejects installmentCount outside 1..36', async () => {
+      const entryId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
+      const body = {
+        description: 'Notebook',
+        amount: 10000,
+        categoryId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        issueDate: '2026-03-02T00:00:00Z',
+        dueDate: '2026-03-10T00:00:00Z',
+      };
+
+      for (const installmentCount of [0, 37]) {
+        const response = await request(app.getHttpServer())
+          .put(`/entries/${entryId}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ ...body, installmentCount });
+
+        expect(response.status).toBe(400);
+      }
+
+      expect(mockUpdateEntryUseCase.execute).not.toHaveBeenCalled();
+    });
+
     it('should handle validation errors gracefully', async () => {
       // Arrange
       const entryId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';

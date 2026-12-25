@@ -449,4 +449,583 @@ describe('DbUpdateEntryUseCase', () => {
       ]);
     });
   });
+
+  describe('credit card installment count changes', () => {
+    const buildCardUseCase = (
+      entries: ReturnType<typeof MockEntryFactory.create>[],
+      user: ReturnType<typeof MockUserFactory.create>,
+      category: ReturnType<typeof MockCategoryFactory.create>,
+      options: {
+        accountMissing?: boolean;
+        accountUserId?: string;
+        emptyStatements?: string[];
+        deletedStatements?: string[];
+      } = {},
+    ) => {
+      entryRepositoryStub.seed(entries);
+      userRepositoryStub.seed([user]);
+      categoryRepositoryStub.seed([category], user.id);
+
+      const statements: Array<{
+        id: string;
+        periodEnd: Date;
+        dueDate: Date;
+        status: string;
+      }> = [];
+      const accountRepository = {
+        findById: jest.fn().mockResolvedValue(
+          options.accountMissing
+            ? null
+            : {
+                id: 'acc-1',
+                userId: options.accountUserId ?? user.id,
+                name: 'Nubank',
+                type: 'CREDIT_CARD',
+                closingDay: 3,
+                dueDay: 10,
+              },
+        ),
+      };
+      const statementRepository = {
+        findByAccountIdAndPeriodEnd: jest.fn(
+          async (_accountId: string, periodEnd: Date) =>
+            statements.find(
+              item => item.periodEnd.getTime() === periodEnd.getTime(),
+            ) ?? null,
+        ),
+        create: jest.fn(async (data: any) => {
+          const created = {
+            id: `stmt-${statements.length + 1}`,
+            accountId: data.accountId,
+            userId: data.userId,
+            periodStart: data.periodStart,
+            periodEnd: data.periodEnd,
+            dueDate: data.dueDate,
+            status: 'OPEN',
+            paidAt: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          };
+          statements.push(created);
+          return created;
+        }),
+        countEntries: jest.fn(async (statementId: string) =>
+          (options.emptyStatements ?? []).includes(statementId) ? 0 : 1,
+        ),
+        delete: jest.fn(async (statementId: string) => {
+          options.deletedStatements?.push(statementId);
+        }),
+      };
+
+      return new DbUpdateEntryUseCase(
+        entryRepositoryStub,
+        userRepositoryStub,
+        categoryRepositoryStub,
+        undefined,
+        undefined,
+        accountRepository as any,
+        statementRepository as any,
+      );
+    };
+
+    const expenseCategory = () =>
+      MockCategoryFactory.create({
+        id: 'category-123',
+        type: 'EXPENSE' as any,
+      });
+
+    const user = () => MockUserFactory.create({ id: 'user-123' });
+
+    it('converts an à vista card purchase into a group when the count grows', async () => {
+      const category = expenseCategory();
+      const currentUser = user();
+      const cardUseCase = buildCardUseCase(
+        [
+          MockEntryFactory.create({
+            id: 'entry-1',
+            userId: currentUser.id,
+            categoryId: category.id,
+            amount: 10000,
+            installmentGroupId: null,
+            installmentNumber: null,
+            installmentCount: null,
+            statementId: 'stmt-old',
+            issueDate: new Date(2026, 11, 1, 12),
+          }),
+        ],
+        currentUser,
+        category,
+      );
+
+      const result = await cardUseCase.execute(
+        MockEntryFactory.createUpdateRequest({
+          id: 'entry-1',
+          userId: currentUser.id,
+          categoryId: category.id,
+          description: 'Notebook',
+          amount: 10000,
+          issueDate: new Date(2026, 11, 1, 12),
+          dueDate: new Date(2026, 11, 10, 12),
+          recurrenceId: null,
+          accountId: 'acc-1',
+          installmentCount: 3,
+        }),
+      );
+
+      const entries = await entryRepositoryStub.findByUserId(currentUser.id);
+      expect(entries).toHaveLength(3);
+      expect(entries.map(entry => entry.installmentNumber)).toEqual([1, 2, 3]);
+      expect(entries.every(entry => entry.installmentCount === 3)).toBe(true);
+      expect(new Set(entries.map(entry => entry.installmentGroupId)).size).toBe(
+        1,
+      );
+      expect(
+        entries.map(entry => entry.amount).sort((left, right) => left - right),
+      ).toEqual([3333, 3333, 3334]);
+      expect(new Set(entries.map(entry => entry.statementId)).size).toBe(3);
+      expect(entryRepositoryStub.hasEntry('entry-1')).toBe(false);
+      expect(result.installmentNumber).toBe(1);
+    });
+
+    it('rejects growing a paid à vista purchase into a group', async () => {
+      const category = expenseCategory();
+      const currentUser = user();
+      const cardUseCase = buildCardUseCase(
+        [
+          MockEntryFactory.create({
+            id: 'entry-1',
+            userId: currentUser.id,
+            categoryId: category.id,
+            amount: 10000,
+            installmentGroupId: null,
+            installmentCount: null,
+            isPaid: true,
+            statementId: 'stmt-old',
+            issueDate: new Date(2026, 11, 1, 12),
+          }),
+        ],
+        currentUser,
+        category,
+      );
+
+      await expect(
+        cardUseCase.execute(
+          MockEntryFactory.createUpdateRequest({
+            id: 'entry-1',
+            userId: currentUser.id,
+            categoryId: category.id,
+            description: 'Notebook',
+            amount: 10000,
+            issueDate: new Date(2026, 11, 1, 12),
+            dueDate: new Date(2026, 11, 10, 12),
+            recurrenceId: null,
+            accountId: 'acc-1',
+            installmentCount: 3,
+          }),
+        ),
+      ).rejects.toThrow(
+        'Cannot change installment amount after a statement is paid',
+      );
+      expect(entryRepositoryStub.getCount()).toBe(1);
+    });
+
+    it('leaves an à vista purchase untouched when the count stays 1', async () => {
+      const category = expenseCategory();
+      const currentUser = user();
+      const cardUseCase = buildCardUseCase(
+        [
+          MockEntryFactory.create({
+            id: 'entry-1',
+            userId: currentUser.id,
+            categoryId: category.id,
+            amount: 10000,
+            installmentGroupId: null,
+            installmentCount: null,
+            statementId: 'stmt-old',
+            issueDate: new Date(2026, 11, 1, 12),
+          }),
+        ],
+        currentUser,
+        category,
+      );
+
+      const result = await cardUseCase.execute(
+        MockEntryFactory.createUpdateRequest({
+          id: 'entry-1',
+          userId: currentUser.id,
+          categoryId: category.id,
+          description: 'Notebook',
+          amount: 10000,
+          issueDate: new Date(2026, 11, 1, 12),
+          dueDate: new Date(2026, 11, 10, 12),
+          recurrenceId: null,
+          accountId: 'acc-1',
+          installmentCount: 1,
+        }),
+      );
+
+      expect(entryRepositoryStub.getCount()).toBe(1);
+      expect(result.installmentGroupId).toBeNull();
+      expect(result.installmentCount).toBeNull();
+    });
+
+    it('keeps the entry when the card belongs to another user', async () => {
+      const category = expenseCategory();
+      const currentUser = user();
+      const cardUseCase = buildCardUseCase(
+        [
+          MockEntryFactory.create({
+            id: 'entry-1',
+            userId: currentUser.id,
+            categoryId: category.id,
+            amount: 10000,
+            installmentGroupId: null,
+            installmentCount: null,
+            statementId: 'stmt-old',
+            issueDate: new Date(2026, 11, 1, 12),
+          }),
+        ],
+        currentUser,
+        category,
+        { accountUserId: 'other-user' },
+      );
+
+      const request = MockEntryFactory.createUpdateRequest({
+        id: 'entry-1',
+        userId: currentUser.id,
+        categoryId: category.id,
+        description: 'Notebook',
+        amount: 10000,
+        issueDate: new Date(2026, 11, 1, 12),
+        dueDate: new Date(2026, 11, 10, 12),
+        recurrenceId: null,
+        accountId: 'acc-1',
+        installmentCount: 3,
+      });
+
+      await expect(cardUseCase.execute(request)).rejects.toThrow(
+        'Account not found',
+      );
+      expect(entryRepositoryStub.hasEntry('entry-1')).toBe(true);
+      expect(entryRepositoryStub.getCount()).toBe(1);
+    });
+
+    it('keeps every installment when the card was deleted before the update', async () => {
+      const category = expenseCategory();
+      const currentUser = user();
+      const groupId = 'group-1';
+      const base = {
+        userId: currentUser.id,
+        categoryId: category.id,
+        installmentGroupId: groupId,
+        installmentCount: 3,
+        isPaid: false,
+        issueDate: new Date(2026, 11, 1, 12),
+        statementId: 'stmt-old',
+      };
+      const cardUseCase = buildCardUseCase(
+        [
+          MockEntryFactory.create({
+            ...base,
+            id: 'inst-1',
+            installmentNumber: 1,
+            amount: 3333,
+          }),
+          MockEntryFactory.create({
+            ...base,
+            id: 'inst-2',
+            installmentNumber: 2,
+            amount: 3333,
+          }),
+          MockEntryFactory.create({
+            ...base,
+            id: 'inst-3',
+            installmentNumber: 3,
+            amount: 3334,
+          }),
+        ],
+        currentUser,
+        category,
+        { accountMissing: true },
+      );
+
+      const request = MockEntryFactory.createUpdateRequest({
+        id: 'inst-1',
+        userId: currentUser.id,
+        categoryId: category.id,
+        description: 'Notebook',
+        amount: 3333,
+        issueDate: new Date(2026, 11, 1, 12),
+        dueDate: new Date(2026, 11, 10, 12),
+        recurrenceId: null,
+        accountId: 'acc-1',
+        installmentCount: 1,
+      });
+
+      await expect(cardUseCase.execute(request)).rejects.toThrow(
+        'Account not found',
+      );
+      expect(entryRepositoryStub.getCount()).toBe(3);
+    });
+
+    it('removes the old statement when it is left with no entries', async () => {
+      const category = expenseCategory();
+      const currentUser = user();
+      const deletedStatements: string[] = [];
+      const cardUseCase = buildCardUseCase(
+        [
+          MockEntryFactory.create({
+            id: 'entry-1',
+            userId: currentUser.id,
+            categoryId: category.id,
+            amount: 10000,
+            installmentGroupId: null,
+            installmentCount: null,
+            statementId: 'stmt-old',
+            issueDate: new Date(2026, 11, 1, 12),
+          }),
+        ],
+        currentUser,
+        category,
+        { emptyStatements: ['stmt-old'], deletedStatements },
+      );
+
+      await cardUseCase.execute(
+        MockEntryFactory.createUpdateRequest({
+          id: 'entry-1',
+          userId: currentUser.id,
+          categoryId: category.id,
+          description: 'Notebook',
+          amount: 10000,
+          issueDate: new Date(2026, 11, 1, 12),
+          dueDate: new Date(2026, 11, 10, 12),
+          recurrenceId: null,
+          accountId: 'acc-1',
+          installmentCount: 3,
+        }),
+      );
+
+      expect(entryRepositoryStub.hasEntry('entry-1')).toBe(false);
+      expect(deletedStatements).toEqual(['stmt-old']);
+    });
+
+    it('resplits an existing group when the count grows to 5', async () => {
+      const category = expenseCategory();
+      const currentUser = user();
+      const groupId = 'group-1';
+      const base = {
+        userId: currentUser.id,
+        categoryId: category.id,
+        installmentGroupId: groupId,
+        installmentCount: 3,
+        isPaid: false,
+        issueDate: new Date(2026, 11, 1, 12),
+        statementId: 'stmt-old',
+      };
+      const cardUseCase = buildCardUseCase(
+        [
+          MockEntryFactory.create({
+            ...base,
+            id: 'inst-1',
+            installmentNumber: 1,
+            amount: 3333,
+          }),
+          MockEntryFactory.create({
+            ...base,
+            id: 'inst-2',
+            installmentNumber: 2,
+            amount: 3333,
+          }),
+          MockEntryFactory.create({
+            ...base,
+            id: 'inst-3',
+            installmentNumber: 3,
+            amount: 3334,
+          }),
+        ],
+        currentUser,
+        category,
+      );
+
+      await cardUseCase.execute(
+        MockEntryFactory.createUpdateRequest({
+          id: 'inst-1',
+          userId: currentUser.id,
+          categoryId: category.id,
+          description: 'Notebook',
+          amount: 3333,
+          issueDate: new Date(2026, 11, 1, 12),
+          dueDate: new Date(2026, 11, 10, 12),
+          recurrenceId: null,
+          accountId: 'acc-1',
+          installmentCount: 5,
+        }),
+      );
+
+      const entries = await entryRepositoryStub.findByUserId(currentUser.id);
+      expect(entries).toHaveLength(5);
+      expect(entries.map(entry => entry.installmentNumber)).toEqual([
+        1, 2, 3, 4, 5,
+      ]);
+      expect(new Set(entries.map(entry => entry.installmentGroupId)).size).toBe(
+        1,
+      );
+      expect(entries[0].installmentGroupId).not.toBe(groupId);
+      expect(entries.map(entry => entry.amount)).toEqual([
+        2000, 2000, 2000, 2000, 2000,
+      ]);
+      expect(entryRepositoryStub.hasEntry('inst-1')).toBe(false);
+      expect(entryRepositoryStub.hasEntry('inst-2')).toBe(false);
+      expect(entryRepositoryStub.hasEntry('inst-3')).toBe(false);
+    });
+
+    it('falls back to the entry account when the request omits it', async () => {
+      const category = expenseCategory();
+      const currentUser = user();
+      const cardUseCase = buildCardUseCase(
+        [
+          MockEntryFactory.create({
+            id: 'entry-1',
+            userId: currentUser.id,
+            categoryId: category.id,
+            amount: 10000,
+            installmentGroupId: null,
+            installmentCount: null,
+            statementId: 'stmt-old',
+            accountId: 'acc-1',
+            issueDate: new Date(2026, 11, 1, 12),
+          }),
+        ],
+        currentUser,
+        category,
+      );
+
+      const result = await cardUseCase.execute(
+        MockEntryFactory.createUpdateRequest({
+          id: 'entry-1',
+          userId: currentUser.id,
+          categoryId: category.id,
+          description: 'Notebook',
+          amount: 10000,
+          issueDate: new Date(2026, 11, 1, 12),
+          dueDate: new Date(2026, 11, 10, 12),
+          recurrenceId: null,
+          accountId: null,
+          installmentCount: 3,
+        }),
+      );
+
+      expect(result.installmentNumber).toBe(1);
+      expect(entryRepositoryStub.getCount()).toBe(3);
+    });
+
+    it('rejects an installment count outside 1..36', async () => {
+      const category = expenseCategory();
+      const currentUser = user();
+      const cardUseCase = buildCardUseCase(
+        [
+          MockEntryFactory.create({
+            id: 'entry-1',
+            userId: currentUser.id,
+            categoryId: category.id,
+            amount: 10000,
+            installmentGroupId: null,
+            installmentCount: null,
+            statementId: 'stmt-old',
+            issueDate: new Date(2026, 11, 1, 12),
+          }),
+        ],
+        currentUser,
+        category,
+      );
+
+      await expect(
+        cardUseCase.execute(
+          MockEntryFactory.createUpdateRequest({
+            id: 'entry-1',
+            userId: currentUser.id,
+            categoryId: category.id,
+            description: 'Notebook',
+            amount: 10000,
+            issueDate: new Date(2026, 11, 1, 12),
+            dueDate: new Date(2026, 11, 10, 12),
+            recurrenceId: null,
+            accountId: 'acc-1',
+            installmentCount: 40,
+          }),
+        ),
+      ).rejects.toThrow('Installment count must be between 1 and 36');
+      expect(entryRepositoryStub.getCount()).toBe(1);
+    });
+
+    it('collapses a group into a single entry when the count reaches 1', async () => {
+      const category = expenseCategory();
+      const currentUser = user();
+      const groupId = 'group-1';
+      const deletedStatements: string[] = [];
+      const base = {
+        userId: currentUser.id,
+        categoryId: category.id,
+        installmentGroupId: groupId,
+        installmentCount: 3,
+        isPaid: false,
+        issueDate: new Date(2026, 11, 1, 12),
+      };
+      const cardUseCase = buildCardUseCase(
+        [
+          MockEntryFactory.create({
+            ...base,
+            id: 'inst-1',
+            installmentNumber: 1,
+            amount: 3333,
+            statementId: 's1',
+          }),
+          MockEntryFactory.create({
+            ...base,
+            id: 'inst-2',
+            installmentNumber: 2,
+            amount: 3333,
+            statementId: 's2',
+          }),
+          MockEntryFactory.create({
+            ...base,
+            id: 'inst-3',
+            installmentNumber: 3,
+            amount: 3334,
+            statementId: 's3',
+          }),
+        ],
+        currentUser,
+        category,
+        { emptyStatements: ['s1', 's2', 's3'], deletedStatements },
+      );
+
+      const result = await cardUseCase.execute(
+        MockEntryFactory.createUpdateRequest({
+          id: 'inst-1',
+          userId: currentUser.id,
+          categoryId: category.id,
+          description: 'Notebook',
+          amount: 3333,
+          issueDate: new Date(2026, 11, 1, 12),
+          dueDate: new Date(2026, 11, 10, 12),
+          recurrenceId: null,
+          accountId: 'acc-1',
+          installmentCount: 1,
+        }),
+      );
+
+      const entries = await entryRepositoryStub.findByUserId(currentUser.id);
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({
+        amount: 10000,
+        installmentGroupId: null,
+        installmentNumber: null,
+        installmentCount: null,
+      });
+      expect(entries[0].statementId).toBe('stmt-1');
+      expect(deletedStatements.sort()).toEqual(['s1', 's2', 's3']);
+      expect(result.installmentCount).toBeNull();
+    });
+  });
 });

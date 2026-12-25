@@ -3,6 +3,7 @@ import {
   UpdateEntryUseCase,
 } from '@domain/usecases/update-entry.usecase';
 import { EntryModel } from '@domain/models/entry.model';
+import { AccountType } from '@domain/models/account.model';
 import { EntryRepository } from '../protocols/repositories/entry-repository';
 import { UserRepository } from '../protocols/repositories/user-repository';
 import { CategoryRepository } from '../protocols/repositories/category-repository';
@@ -110,6 +111,42 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
           'Cannot change installment amount after a statement is paid',
         );
       }
+      if (structuralChange && nextCount === 1) {
+        const accountId = request.accountId ?? existingEntry.accountId;
+        if (
+          !accountId ||
+          !this.accountRepository ||
+          !this.statementRepository
+        ) {
+          throw new Error('Credit card accounts are not available');
+        }
+        const assigned = await assignCreditCardStatement(
+          this.accountRepository,
+          this.statementRepository,
+          request.userId,
+          accountId,
+          issueDate,
+        );
+        for (const item of group) {
+          const statementId = item.statementId;
+          await this.entryRepository.delete(item.id);
+          await deleteStatementIfEmpty(this.statementRepository, statementId);
+        }
+        return this.entryRepository.create({
+          userId: request.userId,
+          description: request.description.trim(),
+          amount: nextTotal,
+          issueDate: issueDate,
+          dueDate: new Date(assigned.dueDate),
+          recurrenceId: null,
+          categoryId: request.categoryId,
+          statementId: assigned.statementId,
+          installmentGroupId: null,
+          installmentNumber: null,
+          installmentCount: null,
+        });
+      }
+
       if (structuralChange && nextCount !== group.length) {
         const accountId = request.accountId ?? existingEntry.accountId;
         if (
@@ -119,6 +156,7 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
         ) {
           throw new Error('Credit card accounts are not available');
         }
+        await this.ensureCardAccount(request.userId, accountId);
         for (const item of group) {
           const statementId = item.statementId;
           await this.entryRepository.delete(item.id);
@@ -157,6 +195,50 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
         }
       }
       return updatedCurrent ?? existingEntry;
+    }
+
+    if (
+      request.installmentCount !== undefined &&
+      request.installmentCount !== null &&
+      request.installmentCount > 1
+    ) {
+      if (
+        !Number.isInteger(request.installmentCount) ||
+        request.installmentCount > 36
+      ) {
+        throw new Error('Installment count must be between 1 and 36');
+      }
+      const accountId = request.accountId ?? existingEntry.accountId;
+      if (!accountId || !this.accountRepository || !this.statementRepository) {
+        throw new Error('Credit card accounts are not available');
+      }
+      if (categoryType !== 'EXPENSE') {
+        throw new Error('Credit card purchases must be expenses');
+      }
+      if (existingEntry.isPaid) {
+        throw new Error(
+          'Cannot change installment amount after a statement is paid',
+        );
+      }
+      await this.ensureCardAccount(request.userId, accountId);
+      const previousStatementId = existingEntry.statementId ?? null;
+      await this.entryRepository.delete(request.id);
+      await deleteStatementIfEmpty(
+        this.statementRepository,
+        previousStatementId,
+      );
+      return createInstallmentGroup({
+        entryRepository: this.entryRepository,
+        accountRepository: this.accountRepository,
+        statementRepository: this.statementRepository,
+        userId: request.userId,
+        accountId,
+        description: request.description,
+        amount: request.amount,
+        categoryId: request.categoryId,
+        issueDate: request.issueDate,
+        installmentCount: request.installmentCount,
+      });
     }
 
     const previousStatementId = existingEntry.statementId ?? null;
@@ -237,5 +319,18 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
     }
 
     return updatedEntry;
+  }
+
+  private async ensureCardAccount(
+    userId: string,
+    accountId: string,
+  ): Promise<void> {
+    const account = await this.accountRepository!.findById(accountId);
+    if (!account || account.userId !== userId) {
+      throw new Error('Account not found');
+    }
+    if (account.type !== AccountType.CREDIT_CARD) {
+      throw new Error('Account is not a credit card');
+    }
   }
 }
