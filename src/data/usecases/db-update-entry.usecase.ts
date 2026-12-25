@@ -110,6 +110,42 @@ export class DbUpdateEntryUseCase implements UpdateEntryUseCase {
           'Cannot change installment amount after a statement is paid',
         );
       }
+      if (structuralChange && nextCount === 1) {
+        const accountId = request.accountId ?? existingEntry.accountId;
+        if (
+          !accountId ||
+          !this.accountRepository ||
+          !this.statementRepository
+        ) {
+          throw new Error('Credit card accounts are not available');
+        }
+        for (const item of group) {
+          const statementId = item.statementId;
+          await this.entryRepository.delete(item.id);
+          await deleteStatementIfEmpty(this.statementRepository, statementId);
+        }
+        const assigned = await assignCreditCardStatement(
+          this.accountRepository,
+          this.statementRepository,
+          request.userId,
+          accountId,
+          issueDate,
+        );
+        return this.entryRepository.create({
+          userId: request.userId,
+          description: request.description.trim(),
+          amount: nextTotal,
+          issueDate: request.issueDate,
+          dueDate: new Date(assigned.dueDate),
+          recurrenceId: null,
+          categoryId: request.categoryId,
+          statementId: assigned.statementId,
+          installmentGroupId: null,
+          installmentNumber: null,
+          installmentCount: null,
+        });
+      }
+
       if (structuralChange && nextCount !== group.length) {
         const accountId = request.accountId ?? existingEntry.accountId;
         if (

@@ -654,5 +654,70 @@ describe('DbUpdateEntryUseCase', () => {
       expect(result.installmentGroupId).toBeNull();
       expect(result.installmentCount).toBeNull();
     });
+
+    it('collapses a group into a single entry when the count reaches 1', async () => {
+      const category = expenseCategory();
+      const currentUser = user();
+      const groupId = 'group-1';
+      const base = {
+        userId: currentUser.id,
+        categoryId: category.id,
+        installmentGroupId: groupId,
+        installmentCount: 3,
+        isPaid: false,
+        issueDate: new Date(2026, 11, 1, 12),
+        statementId: 'stmt-old',
+      };
+      const cardUseCase = buildCardUseCase(
+        [
+          MockEntryFactory.create({
+            ...base,
+            id: 'inst-1',
+            installmentNumber: 1,
+            amount: 3333,
+          }),
+          MockEntryFactory.create({
+            ...base,
+            id: 'inst-2',
+            installmentNumber: 2,
+            amount: 3333,
+          }),
+          MockEntryFactory.create({
+            ...base,
+            id: 'inst-3',
+            installmentNumber: 3,
+            amount: 3334,
+          }),
+        ],
+        currentUser,
+        category,
+      );
+
+      const result = await cardUseCase.execute(
+        MockEntryFactory.createUpdateRequest({
+          id: 'inst-1',
+          userId: currentUser.id,
+          categoryId: category.id,
+          description: 'Notebook',
+          amount: 3333,
+          issueDate: new Date(2026, 11, 1, 12),
+          dueDate: new Date(2026, 11, 10, 12),
+          recurrenceId: null,
+          accountId: 'acc-1',
+          installmentCount: 1,
+        }),
+      );
+
+      const entries = await entryRepositoryStub.findByUserId(currentUser.id);
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({
+        amount: 10000,
+        installmentGroupId: null,
+        installmentNumber: null,
+        installmentCount: null,
+      });
+      expect(entries[0].statementId).toBe('stmt-1');
+      expect(result.installmentCount).toBeNull();
+    });
   });
 });
